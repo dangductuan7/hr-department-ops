@@ -17,6 +17,32 @@ import {
   HelpCircle,
 } from 'lucide-react';
 import { ConnectedChannel, JobPosition } from '../types';
+import { extractBrandKit, getAdminSettingsRef, suggestImagePrompt } from '../lib/api';
+import { extractText } from '../lib/extract';
+
+// Bộ nhận diện thương hiệu đọc từ tệp markdown/txt
+export interface BrandKit {
+  fileName?: string; companyName?: string; slogan?: string;
+  colors?: { primary?: string; secondary?: string; accent?: string; background?: string; text?: string };
+  fontHeading?: string; fontBody?: string; tone?: string; keywords?: string[]; avoid?: string[];
+}
+const HEX = /^#[0-9a-f]{6}$/i;
+const hex = (v?: string) => (v && HEX.test(v.trim()) ? v.trim() : '');
+const shade = (h: string, f: number) => {
+  const n = parseInt(h.slice(1), 16);
+  const c = (x: number) => Math.max(0, Math.min(255, Math.round(x * f)));
+  return '#' + [c((n >> 16) & 255), c((n >> 8) & 255), c(n & 255)].map((x) => x.toString(16).padStart(2, '0')).join('');
+};
+const rgba = (h: string, a: number) => { const n = parseInt(h.slice(1), 16); return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`; };
+// Nạp phông chữ của thương hiệu từ Google Fonts (nếu có); không có thì dùng phông mặc định
+function loadFont(name?: string) {
+  const f = String(name || '').trim();
+  if (!f || !/^[A-Za-z0-9 ]{2,40}$/.test(f) || document.getElementById('bf-' + f)) return;
+  const l = document.createElement('link');
+  l.id = 'bf-' + f; l.rel = 'stylesheet';
+  l.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(f).replace(/%20/g, '+')}:wght@400;700;800&display=swap`;
+  document.head.appendChild(l);
+}
 
 interface BannerStudioViewProps {
   jobs: JobPosition[];
@@ -24,10 +50,12 @@ interface BannerStudioViewProps {
   onSelectJob: (job: JobPosition) => void;
   channels: ConnectedChannel[];
   onPublishToChannels: (job: JobPosition, socialText: string) => void;
+  brand: BrandKit;
+  onUpdateBrand: (b: BrandKit) => void;
 }
 
 type AspectRatioType = '16:9' | '1:1';
-type PaletteTheme = 'navy' | 'emerald' | 'obsidian' | 'indigo';
+type PaletteTheme = 'brand' | 'navy' | 'emerald' | 'obsidian' | 'indigo';
 
 export const BannerStudioView: React.FC<BannerStudioViewProps> = ({
   jobs,
@@ -35,7 +63,35 @@ export const BannerStudioView: React.FC<BannerStudioViewProps> = ({
   onSelectJob,
   channels,
   onPublishToChannels,
+  brand,
+  onUpdateBrand,
 }) => {
+  const hasBrand = !!(brand && (brand.companyName || hex(brand.colors?.primary)));
+  const brandFileRef = useRef<HTMLInputElement>(null);
+  const [brandBusy, setBrandBusy] = useState(false);
+  const [brandMsg, setBrandMsg] = useState('');
+  const orgName = () => brand?.companyName || getAdminSettingsRef()?.profile?.organization || '';
+  useEffect(() => { loadFont(brand?.fontHeading); loadFont(brand?.fontBody); }, [brand?.fontHeading, brand?.fontBody]);
+  const [fontTick, setFontTick] = useState(0);
+  useEffect(() => { (document as any).fonts?.ready?.then(() => setFontTick((t) => t + 1)); }, [brand?.fontHeading]);
+
+  const importBrand = async (f: File) => {
+    setBrandBusy(true); setBrandMsg('');
+    try {
+      const text = await extractText(f);
+      if (text.trim().length < 40) throw new Error('Tệp gần như trống.');
+      const k: any = await extractBrandKit(text, f.name);
+      const kit: BrandKit = { ...k, fileName: f.name, colors: Object.fromEntries(Object.entries(k?.colors || {}).map(([a, v]) => [a, hex(String(v))])) };
+      onUpdateBrand(kit);
+      if (kit.companyName) setCompanyName(kit.companyName);
+      if (hex(kit.colors?.primary)) setTheme('brand');
+      setBrandMsg(`Đã nhận diện thương hiệu từ "${f.name}". Banner dùng màu, tên, phông của thương hiệu; bài đăng dùng giọng văn của thương hiệu.`);
+    } catch (e: any) {
+      setBrandMsg('Không đọc được bộ nhận diện: ' + (e?.message || e));
+    } finally {
+      setBrandBusy(false);
+    }
+  };
   // Social Copywriter States
   const [platform, setPlatform] = useState<'facebook' | 'linkedin' | 'jobboard'>('facebook');
   const [headline, setHeadline] = useState('');
@@ -49,16 +105,33 @@ export const BannerStudioView: React.FC<BannerStudioViewProps> = ({
   // Canvas Studio States
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [aspectRatio, setAspectRatio] = useState<AspectRatioType>('16:9');
-  const [theme, setTheme] = useState<PaletteTheme>('navy');
-  const [bannerBadge, setBannerBadge] = useState('WE ARE HIRING');
+  const [theme, setTheme] = useState<PaletteTheme>(hex(brand?.colors?.primary) ? 'brand' : 'navy');
+  const [bannerBadge, setBannerBadge] = useState('ĐANG TUYỂN DỤNG');
   const [bannerTitle, setBannerTitle] = useState(selectedJob.title);
   const [bannerSubtitle, setBannerSubtitle] = useState(`${selectedJob.level} Level · ${selectedJob.salaryRange}`);
-  const [bannerPerks, setBannerPerks] = useState('Lương thưởng cạnh tranh · Bảo hiểm VIP · Môi trường cởi mở');
+  const [bannerPerks, setBannerPerks] = useState('');
   const [bannerLocation, setBannerLocation] = useState(selectedJob.location);
-  const [companyName, setCompanyName] = useState('TALENTFLOW GROUP');
+  const [companyName, setCompanyName] = useState(orgName());
 
   // AI Prompt generator for auxiliary images
   const [aiImagePrompt, setAiImagePrompt] = useState('');
+  const [aiImageIdea, setAiImageIdea] = useState('');
+  const [promptBusy, setPromptBusy] = useState(false);
+  const promptVariant = useRef(0);
+  const refreshImagePrompt = async (job: JobPosition) => {
+    setPromptBusy(true);
+    try {
+      promptVariant.current += 1;
+      const r: any = await suggestImagePrompt(job, promptVariant.current);
+      setAiImageIdea(r?.ideaVi || '');
+      setAiImagePrompt(r?.promptEn || '');
+    } catch (e: any) {
+      setAiImageIdea('');
+      setAiImagePrompt('');
+    } finally {
+      setPromptBusy(false);
+    }
+  };
   const [isPromptCopied, setIsPromptCopied] = useState(false);
 
   // Update banner fields when job changes
@@ -66,9 +139,8 @@ export const BannerStudioView: React.FC<BannerStudioViewProps> = ({
     setBannerTitle(selectedJob.title);
     setBannerSubtitle(`${selectedJob.level} Level · ${selectedJob.salaryRange}`);
     setBannerLocation(selectedJob.location);
-    if (selectedJob.benefits && selectedJob.benefits.length > 0) {
-      setBannerPerks(selectedJob.benefits.slice(0, 3).map((b) => b.split(':')[0]).join(' · '));
-    }
+    setBannerPerks((selectedJob.benefits || []).slice(0, 3).map((b) => b.split(':')[0]).join(' · '));
+    refreshImagePrompt(selectedJob);
     // Generate initial post copy for this job
     generateSocialPost(selectedJob, platform);
   }, [selectedJob]);
@@ -89,6 +161,7 @@ export const BannerStudioView: React.FC<BannerStudioViewProps> = ({
           keyRequirements: job.requirements.slice(0, 3).join(', '),
           benefits: job.benefits.slice(0, 3).join(', '),
           platform: targetPlatform,
+          brandVoice: [brand?.tone, brand?.slogan ? `khẩu hiệu "${brand.slogan}"` : '', brand?.avoid?.length ? `tránh: ${brand.avoid.join(', ')}` : ''].filter(Boolean).join('; '),
         }),
       });
 
@@ -107,9 +180,6 @@ export const BannerStudioView: React.FC<BannerStudioViewProps> = ({
         if (data.bannerCopy.perksSummary) setBannerPerks(data.bannerCopy.perksSummary);
       }
 
-      setAiImagePrompt(
-        `Professional high-end corporate recruitment graphic background for ${job.title}, modern enterprise workspace, sleek lighting, clean minimalist geometric gradient, ultra-high resolution, commercial grade`
-      );
     } catch (err: any) {
       alert(err?.message || 'AI chưa soạn được bài đăng.');
     } finally {
@@ -131,14 +201,27 @@ export const BannerStudioView: React.FC<BannerStudioViewProps> = ({
     canvas.height = height;
 
     // Palette Definition
-    let bgGrad1 = '#06423A';
-    let bgGrad2 = '#02211C';
-    let accentColor = '#018377';
-    let accentGradient = '#10B981';
-    let badgeBg = 'rgba(1, 131, 119, 0.25)';
-    let badgeText = '#A7F3D0';
+    let bgGrad1 = '#0B3B7A';
+    let bgGrad2 = '#061E40';
+    let accentColor = '#0A84FF';
+    let accentGradient = '#64D2FF';
+    let badgeBg = 'rgba(10, 132, 255, 0.22)';
+    let badgeText = '#BFDBFE';
+    const bp = hex(brand?.colors?.primary);
+    const safeFont = (f?: string) => (f && /^[A-Za-z0-9 ]{2,40}$/.test(f) ? `"${f}", ` : '');
+    const HF = `${theme === 'brand' ? safeFont(brand?.fontHeading) : ''}"Plus Jakarta Sans", sans-serif`;
+    const BF = `${theme === 'brand' ? safeFont(brand?.fontBody || brand?.fontHeading) : ''}"Plus Jakarta Sans", sans-serif`;
 
-    if (theme === 'emerald') {
+    if (theme === 'brand' && bp) {
+      const bs = hex(brand?.colors?.secondary) || shade(bp, 0.55);
+      const ba = hex(brand?.colors?.accent) || shade(bp, 1.35);
+      bgGrad1 = bp;
+      bgGrad2 = shade(bs, 0.7);
+      accentColor = ba;
+      accentGradient = shade(ba, 1.2);
+      badgeBg = rgba(ba, 0.22);
+      badgeText = '#FFFFFF';
+    } else if (theme === 'emerald') {
       bgGrad1 = '#064E3B';
       bgGrad2 = '#022C22';
       accentColor = '#10B981';
@@ -207,7 +290,7 @@ export const BannerStudioView: React.FC<BannerStudioViewProps> = ({
     // 4. Company Brand Text
     ctx.save();
     ctx.fillStyle = '#94A3B8';
-    ctx.font = '700 18px "Plus Jakarta Sans", sans-serif';
+    ctx.font = `700 18px ${BF}`;
     ctx.letterSpacing = '2px';
     ctx.fillText(companyName.toUpperCase(), marginX, currentY);
     ctx.restore();
@@ -216,7 +299,7 @@ export const BannerStudioView: React.FC<BannerStudioViewProps> = ({
 
     // 5. Badge Text Box ("WE ARE HIRING")
     ctx.save();
-    ctx.font = '700 16px "Plus Jakarta Sans", sans-serif';
+    ctx.font = `700 16px ${BF}`;
     const badgeMetrics = ctx.measureText(bannerBadge);
     const badgeW = badgeMetrics.width + 36;
     const badgeH = 34;
@@ -239,7 +322,7 @@ export const BannerStudioView: React.FC<BannerStudioViewProps> = ({
     // 6. Job Title (Multi-line wrap support)
     ctx.save();
     ctx.fillStyle = '#FFFFFF';
-    ctx.font = '800 48px "Plus Jakarta Sans", sans-serif';
+    ctx.font = `800 48px ${HF}`;
 
     const maxTitleWidth = width - marginX * 2 - 40;
     const words = bannerTitle.split(' ');
@@ -269,7 +352,7 @@ export const BannerStudioView: React.FC<BannerStudioViewProps> = ({
     // 7. Subtitle / Salary Highlight
     ctx.save();
     ctx.fillStyle = accentGradient;
-    ctx.font = '700 24px "Plus Jakarta Sans", sans-serif';
+    ctx.font = `700 24px ${BF}`;
     ctx.fillText(bannerSubtitle, marginX, currentY);
     ctx.restore();
 
@@ -300,12 +383,12 @@ export const BannerStudioView: React.FC<BannerStudioViewProps> = ({
 
     // Right-aligned CTA mark
     ctx.fillStyle = '#FFFFFF';
-    ctx.font = '700 18px "Plus Jakarta Sans", sans-serif';
+    ctx.font = `700 18px ${BF}`;
     const ctaText = 'ỨNG TUYỂN NGAY  →';
     const ctaWidth = ctx.measureText(ctaText).width;
     ctx.fillText(ctaText, width - marginX - ctaWidth, footerY);
     ctx.restore();
-  }, [aspectRatio, theme, bannerBadge, bannerTitle, bannerSubtitle, bannerPerks, bannerLocation, companyName]);
+  }, [aspectRatio, theme, bannerBadge, bannerTitle, bannerSubtitle, bannerPerks, bannerLocation, companyName, brand, fontTick]);
 
   // Handle Download Image (PNG)
   const handleDownloadPNG = () => {
@@ -517,6 +600,42 @@ export const BannerStudioView: React.FC<BannerStudioViewProps> = ({
             </div>
           </div>
 
+          {/* Bộ nhận diện thương hiệu (tệp markdown/txt) */}
+          <div className="p-3.5 bg-[#F2F2F7] dark:bg-[#2C2C2E] border border-black/[0.06] dark:border-white/[0.08] rounded-[14px] text-xs space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-semibold text-[#1C1C1E] dark:text-white">Bộ nhận diện thương hiệu</span>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" disabled={brandBusy} onClick={() => brandFileRef.current?.click()} className="px-3 py-1.5 rounded-full btn-fluent-glass font-semibold cursor-pointer disabled:opacity-60">
+                  {brandBusy ? 'Đang đọc…' : hasBrand ? 'Nhập tệp khác' : 'Nhập tệp .md / .txt'}
+                </button>
+                {hasBrand && (
+                  <button type="button" onClick={() => { onUpdateBrand({}); setTheme('navy'); setCompanyName(getAdminSettingsRef()?.profile?.organization || ''); setBrandMsg('Đã bỏ bộ nhận diện.'); }} className="px-3 py-1.5 rounded-full btn-fluent-glass font-semibold cursor-pointer">
+                    Bỏ bộ nhận diện
+                  </button>
+                )}
+              </div>
+              <input ref={brandFileRef} type="file" accept=".md,.markdown,.txt,text/markdown,text/plain" className="hidden" aria-label="Tệp bộ nhận diện thương hiệu"
+                onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) importBrand(f); }} />
+            </div>
+            {hasBrand ? (
+              <div className="space-y-1 text-[#3C3C43] dark:text-[#EBEBF5]">
+                <div className="flex flex-wrap items-center gap-2">
+                  <strong>{brand.companyName || '(chưa có tên)'}</strong>
+                  {brand.slogan && <span className="italic">“{brand.slogan}”</span>}
+                  {(['primary', 'secondary', 'accent', 'background', 'text'] as const).map((k) =>
+                    hex(brand.colors?.[k]) ? <span key={k} title={`${k}: ${brand.colors?.[k]}`} className="w-4 h-4 rounded-full border border-black/10 inline-block" style={{ background: brand.colors?.[k] }} /> : null
+                  )}
+                </div>
+                {(brand.fontHeading || brand.fontBody) && <p>Phông: {[brand.fontHeading, brand.fontBody].filter(Boolean).join(' / ')}</p>}
+                {brand.tone && <p>Giọng văn: {brand.tone}</p>}
+                <p className="text-[#8E8E93]">Nguồn: {brand.fileName}</p>
+              </div>
+            ) : (
+              <p className="text-[#8E8E93]">Chưa có. Nhập tệp markdown hoặc txt mô tả thương hiệu (tên, khẩu hiệu, mã màu, phông chữ, giọng văn): banner dùng màu và phông, bài đăng dùng giọng văn đó.</p>
+            )}
+            {brandMsg && <p className="text-[#3C3C43] dark:text-[#EBEBF5]">{brandMsg}</p>}
+          </div>
+
           {/* Theme Palette Bar */}
           <div className="flex items-center justify-between p-3.5 bg-[#F2F2F7] dark:bg-[#2C2C2E] border border-black/[0.06] dark:border-white/[0.08] rounded-[14px]">
             <span className="text-xs font-semibold text-[#1C1C1E] dark:text-white flex items-center gap-1.5">
@@ -526,6 +645,7 @@ export const BannerStudioView: React.FC<BannerStudioViewProps> = ({
 
             <div className="flex items-center gap-2.5">
               {[
+                ...(hex(brand?.colors?.primary) ? [{ id: 'brand' as PaletteTheme, label: 'Màu thương hiệu', bg: '' }] : []),
                 { id: 'navy' as PaletteTheme, label: 'Ocean Blue', bg: 'bg-[#007AFF]' },
                 { id: 'emerald' as PaletteTheme, label: 'Emerald Growth', bg: 'bg-[#34C759]' },
                 { id: 'obsidian' as PaletteTheme, label: 'Obsidian Gold', bg: 'bg-[#FF9500]' },
@@ -535,6 +655,8 @@ export const BannerStudioView: React.FC<BannerStudioViewProps> = ({
                   key={t.id}
                   onClick={() => setTheme(t.id)}
                   title={t.label}
+                  aria-label={t.label}
+                  style={t.id === 'brand' ? { background: hex(brand?.colors?.primary) } : undefined}
                   className={`w-6 h-6 rounded-full ${t.bg} border-2 transition-transform cursor-pointer ${
                     theme === t.id ? 'border-white ring-2 ring-[#007AFF] scale-110' : 'border-transparent opacity-80'
                   }`}
@@ -619,25 +741,34 @@ export const BannerStudioView: React.FC<BannerStudioViewProps> = ({
             </button>
           </div>
 
-          {/* AI Prompt Recipe Assistant Box */}
+          {/* Gợi ý prompt sinh ảnh: AI đề xuất tự do theo nội dung JD */}
           <div className="p-3.5 bg-[#F2F2F7] dark:bg-[#2C2C2E] border border-black/[0.06] dark:border-white/[0.08] rounded-[14px] text-xs space-y-1.5">
-            <div className="flex items-center justify-between text-[#1C1C1E] dark:text-white font-semibold">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[#1C1C1E] dark:text-white font-semibold">
               <span className="flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5 text-[#007AFF] dark:text-[#0A84FF]" />
-                <span>Gợi ý AI Prompt sinh ảnh nền theo chủ đề:</span>
+                <span>Gợi ý prompt sinh ảnh (AI sáng tạo theo nội dung JD):</span>
               </span>
-              <button
-                onClick={() => {
-                  navigator.clipboard.writeText(aiImagePrompt);
-                  setIsPromptCopied(true);
-                  setTimeout(() => setIsPromptCopied(false), 2000);
-                }}
-                className="text-[11px] font-semibold text-[#007AFF] dark:text-[#0A84FF] hover:underline cursor-pointer"
-              >
-                {isPromptCopied ? 'Đã sao chép prompt' : 'Sao chép prompt'}
-              </button>
+              <div className="flex gap-3">
+                <button type="button" disabled={promptBusy} onClick={() => refreshImagePrompt(selectedJob)} className="text-[11px] font-semibold text-[#007AFF] dark:text-[#0A84FF] hover:underline cursor-pointer disabled:opacity-50">
+                  {promptBusy ? 'Đang nghĩ…' : 'Gợi ý khác'}
+                </button>
+                <button
+                  type="button"
+                  disabled={!aiImagePrompt}
+                  onClick={() => {
+                    navigator.clipboard.writeText(aiImagePrompt);
+                    setIsPromptCopied(true);
+                    setTimeout(() => setIsPromptCopied(false), 2000);
+                  }}
+                  className="text-[11px] font-semibold text-[#007AFF] dark:text-[#0A84FF] hover:underline cursor-pointer disabled:opacity-50"
+                >
+                  {isPromptCopied ? 'Đã sao chép prompt' : 'Sao chép prompt'}
+                </button>
+              </div>
             </div>
-            <p className="text-[#8E8E93] italic text-[11px] line-clamp-2">{aiImagePrompt}</p>
+            {aiImageIdea && <p className="text-[#3C3C43] dark:text-[#EBEBF5] text-[11px]">Ý tưởng: {aiImageIdea}</p>}
+            <p className="text-[#8E8E93] italic text-[11px]">{aiImagePrompt || (promptBusy ? 'AI đang đề xuất…' : 'Chưa có gợi ý. Bấm "Gợi ý khác".')}</p>
+            {aiImagePrompt && <p className="text-[#8E8E93] text-[10px]">Prompt viết bằng tiếng Anh (English) vì các công cụ sinh ảnh hiểu tiếng Anh tốt hơn.</p>}
           </div>
         </div>
       </div>

@@ -12,5 +12,6 @@ node qa/resp.js     # tràn ngang ở 360–1920 px
 node qa/local.js    # chọn thư mục CV trên máy (qa/CVs), nhập, chống trùng, không gửi tệp lên mạng
 node qa/local2.js   # bố cục, CV chưa đánh giá và chấm lại, nhập JD từ thư mục (qa/JDs)
 node qa/nojd.js     # chưa có JD nào: mọi CV vào danh sách 'Chưa đánh giá'
+node qa/feat3.js    # đường dẫn thư mục trên máy, bộ nhận diện (qa/brand.md), gợi ý prompt ảnh
 ```
 expected.json tính cho ngày 29/11/2026; chạy ngày khác cần tính lại.

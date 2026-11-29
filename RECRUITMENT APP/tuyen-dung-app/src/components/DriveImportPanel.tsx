@@ -29,7 +29,7 @@ const MSG: Record<string, string> = {
 };
 
 export interface DriveFolder { id: string; name: string; jobId: string }
-export interface DriveConfig { rootId?: string; rootName?: string; folders: DriveFolder[]; lastSyncAt?: string; source?: 'local' | 'drive'; localDir?: string }
+export interface DriveConfig { rootId?: string; rootName?: string; folders: DriveFolder[]; lastSyncAt?: string; source?: 'local' | 'drive'; localDir?: string; localPath?: string }
 
 const L = 'local:';
 const FILE_EXT = /\.(pdf|docx|txt)$/i;
@@ -103,6 +103,19 @@ export function DriveImportPanel(props: Props) {
   const [pickedName, setPickedName] = useState('');
   const pickRef = useRef<HTMLInputElement>(null);
   const [link, setLink] = useState('');
+  const [localPath, setLocalPath] = useState(config.localPath || '');
+  const lastSeg = (p: string) => p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || '';
+  // Trình duyệt không cho trang web tự mở một đường dẫn trên máy: lưu đường dẫn, chép vào bộ nhớ tạm,
+  // rồi mở hộp chọn thư mục để người dùng dán (Ctrl+V) vào thanh địa chỉ của hộp chọn.
+  const openPicker = () => {
+    const p = localPath.trim();
+    if (p) {
+      if (p !== config.localPath) onUpdateConfig({ ...config, source: 'local', localPath: p });
+      try { navigator.clipboard?.writeText(p); } catch {}
+      setMsg(`Đã chép đường dẫn "${p}". Trong hộp chọn thư mục, dán (Ctrl+V) vào thanh địa chỉ rồi chọn thư mục.`);
+    }
+    pickRef.current?.click();
+  };
 
   const onPick = (list: FileList | null) => {
     const all = Array.from(list || []) as (File & { webkitRelativePath?: string })[];
@@ -111,7 +124,9 @@ export function DriveImportPanel(props: Props) {
     setPicked(ok);
     setPickedName(name);
     onUpdateConfig({ ...config, source: 'local', localDir: name });
-    setMsg(ok.length ? `Đã chọn thư mục "${name}": ${ok.length} tệp ${noun} (PDF, DOCX, TXT). Bấm "Nhập ${noun}" để nạp.` : `Thư mục "${name}" không có tệp PDF, DOCX hoặc TXT.`);
+    const want = lastSeg(localPath.trim());
+    const mismatch = want && norm(want) !== norm(name) ? ` Lưu ý: thư mục vừa chọn ("${name}") khác với đường dẫn đã lưu ("${want}").` : '';
+    setMsg((ok.length ? `Đã chọn thư mục "${name}": ${ok.length} tệp ${noun} (PDF, DOCX, TXT). Bấm "Nhập ${noun}" để nạp.` : `Thư mục "${name}" không có tệp PDF, DOCX hoặc TXT.`) + mismatch);
   };
   const saveRoot = () => {
     const id = folderIdOf(link);
@@ -328,10 +343,16 @@ export function DriveImportPanel(props: Props) {
         <div className="mt-3 flex flex-col sm:flex-row gap-2">
           {source === 'local' ? (
             <>
-              <div className="flex-1 min-w-0 px-3.5 py-2 neumorphic-inset rounded-[12px] text-xs text-[#3C3C43] dark:text-[#EBEBF5] truncate">
-                {pickedName ? `${pickedName} · ${picked.length} tệp ${noun}` : `Chưa chọn thư mục ${noun} trên máy tính`}
-              </div>
-              <button type="button" onClick={() => pickRef.current?.click()} className="h-9 px-4 rounded-full btn-fluent-glass text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap">
+              <input
+                value={localPath}
+                onChange={(e) => setLocalPath(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') openPicker(); }}
+                placeholder={`Dán đường dẫn thư mục ${noun} trên máy, ví dụ D:\\Tuyen dung\\${noun}`}
+                aria-label={`Đường dẫn thư mục ${noun} trên máy tính`}
+                spellCheck={false}
+                className="flex-1 min-w-0 px-3.5 py-2 neumorphic-inset rounded-[12px] text-xs font-mono focus:outline-none placeholder:text-[#8E8E93] placeholder:font-sans"
+              />
+              <button type="button" onClick={openPicker} className="h-9 px-4 rounded-full btn-fluent-glass text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap">
                 <FolderOpen className="w-4 h-4" />{pickedName ? 'Chọn thư mục khác' : `Chọn thư mục ${noun}`}
               </button>
             </>
@@ -352,7 +373,7 @@ export function DriveImportPanel(props: Props) {
       )}
       {source === 'local' && !running && (
         <p className="mt-2 text-[11px] text-[#8E8E93] leading-relaxed">
-          Tệp chỉ được đọc trong trình duyệt của bạn, không tải lên Google Drive hay máy chủ. Nội dung tệp được gửi cho AI Claude để {isCv ? 'chấm điểm' : 'bóc tách'} và không được lưu lại; ứng dụng chỉ lưu kết quả{isCv ? ' (họ tên, liên hệ, điểm, nhận xét, câu hỏi phỏng vấn)' : ' (các trường của JD)'}. Mỗi lần mở ứng dụng cần chọn lại thư mục; tệp đã nhập sẽ không bị nhập trùng.
+          Vì lý do bảo mật, trình duyệt không cho trang web tự mở đường dẫn trên máy: đường dẫn được ghi nhớ và tự chép vào bộ nhớ tạm, bạn chỉ cần dán (Ctrl+V) vào thanh địa chỉ của hộp chọn thư mục. Tệp chỉ được đọc trong trình duyệt của bạn, không tải lên Google Drive hay máy chủ. Nội dung tệp được gửi cho AI Claude để {isCv ? 'chấm điểm' : 'bóc tách'} và không được lưu lại; ứng dụng chỉ lưu kết quả{isCv ? ' (họ tên, liên hệ, điểm, nhận xét, câu hỏi phỏng vấn)' : ' (các trường của JD)'}. Mỗi lần mở ứng dụng cần chọn lại thư mục; tệp đã nhập sẽ không bị nhập trùng.
           {isCv ? ' CV chưa có JD phù hợp vẫn được thêm vào danh sách với ghi chú "Chưa đánh giá" và sẽ được chấm khi bấm "Nhập CV" lại sau khi có JD.' : ''}
         </p>
       )}

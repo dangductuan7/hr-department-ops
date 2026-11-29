@@ -95,7 +95,7 @@ Trả về DUY NHẤT JSON: {"title":string,"department":string,"level":"Junior|
 - Địa điểm: ${b.location || ''}
 - Yêu cầu chính: ${b.keyRequirements || ''}
 - Phúc lợi: ${b.benefits || 'chưa có thông tin'}
-Trả về DUY NHẤT JSON: {"platform":"${b.platform || 'facebook'}","headline":string,"bodyContent":string (xuống dòng rõ ràng),"callToAction":string,"hashtags":string[] (3-6),"bannerCopy":{"badgeText":"TUYỂN DỤNG","titleText":"${b.jobTitle}","subtitleText":string,"perksSummary":string}}`);
+${b.brandVoice ? `- Giọng văn thương hiệu: ${b.brandVoice}\n` : ''}Trả về DUY NHẤT JSON: {"platform":"${b.platform || 'facebook'}","headline":string,"bodyContent":string (xuống dòng rõ ràng),"callToAction":string,"hashtags":string[] (3-6),"bannerCopy":{"badgeText":"TUYỂN DỤNG","titleText":"${b.jobTitle}","subtitleText":string,"perksSummary":string}}`);
     r.bodyContent = '[BẢN NHÁP – CHỜ DUYỆT]\n\n' + (r.bodyContent || '');
     return r;
   },
@@ -179,6 +179,25 @@ CV: """${cvText.slice(0, 8000)}"""`, 'quick');
 // Bóc tách JD (dùng cho nhập JD hàng loạt)
 export async function parseJd(rawText: string, fileName: string) {
   return handlers['/api/jd/parse-upload']({ rawText, fileName });
+}
+
+// Đọc tài liệu nhận diện thương hiệu (markdown/txt) thành bộ thông số dùng cho banner và bài đăng
+export async function extractBrandKit(doc: string, fileName: string) {
+  return ask(`Đọc tài liệu nhận diện thương hiệu dưới đây (tệp "${fileName}"). CHỈ lấy thông tin có trong tài liệu, không tự đặt ra; thiếu thì để "" hoặc [].
+Màu phải ở dạng mã hex #RRGGBB (đổi từ RGB nếu tài liệu ghi RGB).
+Trả về DUY NHẤT JSON {"companyName":string,"slogan":string,"colors":{"primary":string,"secondary":string,"accent":string,"background":string,"text":string},"fontHeading":string,"fontBody":string,"tone":string (giọng văn, 1-2 câu),"keywords":string[] (tối đa 6),"avoid":string[] (điều cần tránh, tối đa 5)}
+Tài liệu: """${doc.slice(0, 12000)}"""`, 'default');
+}
+
+// Gợi ý prompt sinh ảnh: tự do sáng tạo theo nội dung JD, không gắn với thương hiệu cố định nào
+export async function suggestImagePrompt(job: Any, variant: number) {
+  return ask(`Bạn là giám đốc sáng tạo. Đề xuất MỘT ý tưởng ảnh nền minh họa cho tin tuyển dụng dưới đây, tự do sáng tạo theo nội dung công việc (bối cảnh làm việc, công cụ, khoảnh khắc đặc trưng của nghề), không gắn với thương hiệu hay bảng màu cố định nào. Ảnh không có chữ, không có logo, không có khuôn mặt người thật nhận diện được. Phương án số ${variant}: chọn góc nhìn khác các phương án trước.
+- Chức danh: ${job.title}
+- Phòng ban: ${job.department || ''}
+- Địa điểm: ${job.location || ''}
+- Mô tả: ${job.summary || ''}
+- Trách nhiệm: ${(job.responsibilities || []).slice(0, 5).join('; ')}
+Trả về DUY NHẤT JSON {"ideaVi":string (mô tả ý tưởng bằng tiếng Việt, 1-2 câu),"promptEn":string (prompt tiếng Anh cho công cụ sinh ảnh, 40-70 từ, ghi rõ bố cục, ánh sáng, phong cách, tỉ lệ khung)}`, 'quick');
 }
 
 // Gọi trực tiếp (dùng cho nhập CV hàng loạt)

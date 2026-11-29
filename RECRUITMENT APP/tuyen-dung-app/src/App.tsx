@@ -3,7 +3,7 @@ import { Sidebar, TabType } from './components/Sidebar';
 import { TopNav } from './components/TopNav';
 import { DashboardView } from './views/DashboardView';
 import { JDStudioView } from './views/JDStudioView';
-import { BannerStudioView } from './views/BannerStudioView';
+import { BannerStudioView, BrandKit } from './views/BannerStudioView';
 import { ChannelsView } from './views/ChannelsView';
 import { MailboxView } from './views/MailboxView';
 import { CandidatesView } from './views/CandidatesView';
@@ -81,6 +81,7 @@ export default function App({ storageLabel, storageKind, onChangeStorage }: { st
     { ...initialMailboxSettings, emailAddress: '', mailServer: '', accountId: '', passwordMasked: '', isConnected: false, lastCheckedAt: '', totalReceived: 0 }
   );
   const [driveCfg, setDriveCfg] = useDoc<DriveConfig>('settings/drive', { folders: [] });
+  const [brandKit, setBrandKit] = useDoc<BrandKit>('settings/brand', {}, (s) => s || {});
   const [jdImportCfg, setJdImportCfg] = useDoc<DriveConfig>('settings/jd_import', { folders: [] });
 
   useEffect(() => { setAdminSettingsRef({ ...adminSettings, profile }); }, [adminSettings, profile]);
@@ -356,6 +357,8 @@ export default function App({ storageLabel, storageKind, onChangeStorage }: { st
 
           {activeTab === 'banner-studio' && (
             <BannerStudioView
+              brand={brandKit}
+              onUpdateBrand={setBrandKit}
               jobs={jobs}
               selectedJob={selectedJob}
               onSelectJob={setSelectedJob}

@@ -12,12 +12,15 @@ const db={doc:(p)=>({get:async()=>snap(p),set:async(d)=>{if(JSON.stringify(d).le
 const AI = (p)=>{
  window.__ai=(window.__ai||[]).concat(p.slice(0,60));
  if(p.includes('Mô tả công việc (JD)')||p.includes('Bóc tách văn bản JD')) return {title:'Chuyên viên Pháp chế',department:'Phòng Pháp chế',level:'Middle',salaryRange:'16 - 22 triệu',location:'Hà Nội',summary:'Tóm tắt JD',responsibilities:['Soạn hợp đồng'],requirements:['Cử nhân Luật'],niceToHave:[],benefits:['BHXH'],benchmarkCriteria:{technicalSkills:['Soạn thảo hợp đồng'],minExperienceYears:2,educationLevel:'Cử nhân Luật',culturalFitTraits:['Cẩn trọng']}};
+ if(p.includes('bài đăng tuyển dụng')) window.__postPrompt=p;
  if(p.includes('bài đăng tuyển dụng')) return {platform:'facebook',headline:'Tuyển dụng',bodyContent:'Nội dung',callToAction:'Ứng tuyển',hashtags:['#tuyendung'],bannerCopy:{badgeText:'TUYỂN DỤNG',titleText:'X',subtitleText:'s',perksSummary:'p'}};
  if(p.includes('Đối chiếu CV với JD')) return {candidateName:'Nguyễn Văn Mới',candidateEmail:'moi@vidu.vn',candidatePhone:'0911111111',candidateExperienceYears:3,educationLevel:'Đại học',dimensionScores:[{id:'dim_1',score:4,evidence:'e'},{id:'dim_2',score:5,evidence:'e'},{id:'dim_3',score:3,evidence:'e'},{id:'dim_4',score:4,evidence:'e'},{id:'dim_5',score:4,evidence:'e'}],matchedSkills:['Excel'],missingSkills:['SAP'],strengths:['a','b'],gapsOrRisks:['c','d'],interviewQuestions:Array.from({length:10},(_, i)=>`${i+1}. [Nhóm] Câu ${i+1}`),summary:'Tóm tắt',resumeTextSnippet:'3 năm kế toán'};
  if(p.includes('email phản hồi')) return {subject:'Thư mời phỏng vấn',body:'Kính gửi anh/chị',suggestedTone:'Lịch sự',actionRecommended:'Mời phỏng vấn',replyType:'interview'};
  if(p.includes('phân tích dữ liệu tuyển dụng')) return {summaryHeadline:'Nhận định AI',executiveAnalysis:'Phân tích',funnelHealth:{status:'Tốt',bottleneck:'x',conversionRate:'40%'},channelEffectiveness:[],strategicRecommendations:['a'],forecast:'f'};
  if(p.includes('Chọn MỘT vị trí')) return {jobId:(p.includes('Đầu Bếp')&&!window.__pickAll)?'':'JD-1'};
  if(p.includes('KHÔNG đánh giá, KHÔNG cho điểm')) return {candidateName:'Nguyễn Đầu Bếp',candidateEmail:'',candidatePhone:'',summary:'6 năm đầu bếp',resumeTextSnippet:'Đầu bếp',matchedSkills:['Nấu ăn']};
+ if(p.includes('tài liệu nhận diện thương hiệu')) return {companyName:'Công ty Thép Xanh',slogan:'Vững chãi từng kết cấu',colors:{primary:'#C8102E',secondary:'#1F2937',accent:'#F59E0B',background:'',text:''},fontHeading:'Montserrat',fontBody:'Roboto',tone:'Thẳng thắn, tự tin',keywords:[],avoid:['từ lóng']};
+ if(p.includes('giám đốc sáng tạo')) return {ideaVi:'Ý tưởng số '+(p.match(/Phương án số (\d+)/)||[])[1],promptEn:'Wide shot of a modern accounting office at dawn, variant '+(p.match(/Phương án số (\d+)/)||[])[1]};
  return {};
 };
 const sample = async()=>({text:'ok'}); sample.json = async(p)=>AI(p); sample.limits=async()=>({images:true});

@@ -1,0 +1,37 @@
+const {chromium}=require('playwright');const Q=__dirname;const R=[];const ok=(n,c,d='')=>R.push(`${c?'ĐẠT ':'LỖI '} | ${n}${d?' | '+d:''}`);
+(async()=>{const b=await chromium.launch();const ctx=await b.newContext({viewport:{width:1440,height:1000},permissions:['clipboard-read','clipboard-write']});const p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));
+await p.addInitScript({path:Q+'/seed.js'});await p.addInitScript({path:Q+'/mock.js'});
+await p.goto('http://localhost:8766/index.html');await p.evaluate(()=>sessionStorage.clear());await p.reload();await p.waitForTimeout(1500);
+const db=()=>p.evaluate(()=>window.__db);const nav=async t=>{await p.keyboard.press('Escape');await p.locator('aside').getByText(t,{exact:true}).first().click();await p.waitForTimeout(500)};
+// 1. Đường dẫn thư mục trên máy
+await nav('Ứng viên & Phân tích CV');
+const inp=p.getByLabel('Đường dẫn thư mục CV trên máy tính');ok('Có ô dán đường dẫn thư mục trên máy',await inp.isVisible());
+await inp.fill('D:\\Tuyen dung\\CVs');
+let fc=p.waitForEvent('filechooser');await p.getByRole('button',{name:'Chọn thư mục CV'}).click();let ch=await fc;
+ok('Bấm "Chọn thư mục CV" mở hộp chọn thư mục',ch.isMultiple());
+const clip=await p.evaluate(()=>navigator.clipboard.readText());ok('Đường dẫn được chép vào bộ nhớ tạm để dán vào hộp chọn',clip==='D:\\Tuyen dung\\CVs',clip);
+await ch.setFiles(Q+'/CVs');await p.waitForTimeout(500);
+ok('Lưu đường dẫn vào cài đặt',(await db())['settings/drive']?.localPath==='D:\\Tuyen dung\\CVs');
+let t=await p.locator('main').innerText();ok('Chọn đúng thư mục: không cảnh báo lệch',!t.includes('Lưu ý: thư mục vừa chọn'));
+await inp.fill('D:\\Khac');fc=p.waitForEvent('filechooser');await p.getByRole('button',{name:'Chọn thư mục khác'}).click();ch=await fc;await ch.setFiles(Q+'/CVs');await p.waitForTimeout(400);
+t=await p.locator('main').innerText();ok('Chọn thư mục khác tên đường dẫn: có cảnh báo lệch',t.includes('khác với đường dẫn đã lưu ("Khac")'));
+await p.reload();await p.waitForTimeout(1200);await nav('Ứng viên & Phân tích CV');ok('Tải lại trang: ô đường dẫn còn giữ',(await p.getByLabel('Đường dẫn thư mục CV trên máy tính').inputValue())==='D:\\Khac');
+// 2. Bộ nhận diện & prompt ảnh
+await nav('Soạn tin & Banner Studio');await p.waitForTimeout(1200);
+const idea1=await p.locator('main').innerText();ok('Gợi ý prompt ảnh do AI tạo theo JD (không cố định)',/Ý tưởng: Ý tưởng số 1/.test(idea1)&&idea1.includes('Wide shot'));
+await p.getByRole('button',{name:'Gợi ý khác'}).click();await p.waitForTimeout(800);ok('"Gợi ý khác" cho phương án mới',(await p.locator('main').innerText()).includes('Ý tưởng số 2'));
+const prom=await p.evaluate(()=>(window.__ai||[]).filter(x=>x.includes('giám đốc sáng tạo')).length);
+ok('Prompt ảnh không gắn LEA hay màu cố định',!(await p.locator('main').innerText()).match(/LEA|#018377|#06423A/));
+await p.getByLabel('Tệp bộ nhận diện thương hiệu').setInputFiles(Q+'/brand.md');await p.waitForTimeout(1500);
+const bk=(await db())['settings/brand'];ok('Nhập brand.md: lưu bộ nhận diện',bk?.companyName==='Công ty Thép Xanh'&&bk?.colors?.primary==='#C8102E',JSON.stringify(bk?.colors));
+t=await p.locator('main').innerText();ok('Hiển thị thẻ thương hiệu (tên, khẩu hiệu, phông, giọng văn)',t.includes('Công ty Thép Xanh')&&t.includes('Vững chãi từng kết cấu')&&t.includes('Montserrat'));
+ok('Có ô màu "Màu thương hiệu" và được chọn',await p.getByRole('button',{name:'Màu thương hiệu'}).isVisible());
+await p.waitForTimeout(500);
+const px=await p.evaluate(()=>{const c=document.querySelector('canvas');const d=c.getContext('2d').getImageData(3,3,1,1).data;return [d[0],d[1],d[2]]});
+ok('Banner dùng màu chính của thương hiệu (#C8102E)',Math.abs(px[0]-200)<25&&px[1]<40&&Math.abs(px[2]-46)<30,px.join(','));
+const comp=await p.evaluate(()=>!!document.getElementById('bf-Montserrat'));ok('Nạp phông Montserrat từ Google Fonts',comp);
+await p.getByRole('button',{name:/Facebook|LinkedIn/}).first().click().catch(()=>{});await p.waitForTimeout(800);
+const pp=await p.evaluate(()=>window.__postPrompt||'');ok('Bài đăng dùng giọng văn thương hiệu',pp.includes('Giọng văn thương hiệu: Thẳng thắn, tự tin'),pp.match(/Giọng văn thương hiệu[^\n]*/)?.[0]);
+await p.getByRole('button',{name:'Bỏ bộ nhận diện'}).click();await p.waitForTimeout(700);
+ok('Bỏ bộ nhận diện: xóa dữ liệu, về màu mặc định',!(await db())['settings/brand']?.companyName&&!(await p.getByRole('button',{name:'Màu thương hiệu'}).count()));
+ok('Không lỗi trang',errs.length===0,errs.join('|'));console.log(R.join('\n'));await b.close()})();
