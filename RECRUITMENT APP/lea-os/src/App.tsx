@@ -72,7 +72,7 @@ export default function App() {
   const rolePermissions = rbac.permissions;
   const setRolePermissions = (p: Any) => setRbac((r) => ({ permissions: typeof p === 'function' ? p(r.permissions) : p }));
 
-  useEffect(() => setAdminSettingsRef(adminSettings), [adminSettings]);
+  useEffect(() => { setAdminSettingsRef(adminSettings); }, [adminSettings]);
 
   // Số ứng viên theo JD tính từ danh sách thật, không cộng dồn thủ công
   const jobs = useMemo(
