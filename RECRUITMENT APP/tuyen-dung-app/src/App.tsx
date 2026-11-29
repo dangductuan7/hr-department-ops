@@ -395,6 +395,7 @@ export default function App({ storageLabel, storageKind, onChangeStorage }: { st
             <AnalyticsView
               jobs={jobs}
               candidates={candidates}
+              minScore={adminSettings.minBenchmarkQualifiedScore || 3.8}
             />
           )}
 

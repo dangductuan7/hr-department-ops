@@ -37,9 +37,15 @@ import { Candidate, JobPosition } from '../types';
 interface AnalyticsViewProps {
   jobs: JobPosition[];
   candidates: Candidate[];
+  minScore?: number;
 }
 
-export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ jobs, candidates }) => {
+// Mọi chỉ số trong báo cáo đều tính từ dữ liệu ứng viên, JD thật; chỉ số chưa có dữ liệu thì ghi rõ "chưa có dữ liệu".
+const DAY = 86400000;
+const parseDay = (s: string) => { const t = Date.parse(String(s || '').slice(0, 10)); return isNaN(t) ? null : t; };
+const PALETTE = ['#007AFF', '#34C759', '#FF9500', '#5856D6', '#FF2D55', '#30B0C7', '#8E8E93'];
+
+export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ jobs, candidates, minScore = 3.8 }) => {
   const [timeRange, setTimeRange] = useState<'7d' | '30d' | 'quarter' | 'year'>('30d');
   const [selectedDeptFilter, setSelectedDeptFilter] = useState<string>('all');
   const [exportNotice, setExportNotice] = useState<string | null>(null);
@@ -77,57 +83,72 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ jobs, candidates }
   // Departments list
   const departments = ['all', ...Array.from(new Set(jobs.map((j) => j.department)))];
 
+  // Khoảng thời gian theo ngày ứng tuyển (appliedDate)
+  const now = Date.now();
+  const today0 = new Date(new Date().toDateString()).getTime();
+  const rangeStart = (() => {
+    const d = new Date();
+    if (timeRange === '7d') return today0 - 6 * DAY;
+    if (timeRange === '30d') return today0 - 29 * DAY;
+    if (timeRange === 'quarter') return new Date(d.getFullYear(), Math.floor(d.getMonth() / 3) * 3, 1).getTime();
+    return new Date(d.getFullYear(), 0, 1).getTime();
+  })();
+  const prevStart = rangeStart - (now - rangeStart);
+  const inDept = (c: Candidate) => selectedDeptFilter === 'all' || jobs.find((job) => job.id === c.jobId)?.department === selectedDeptFilter;
+  const deptCandidates = candidates.filter(inDept);
+  const noDate = deptCandidates.filter((c) => parseDay(c.appliedDate) === null).length;
+
   // Filtered dataset
   const filteredJobs = selectedDeptFilter === 'all' ? jobs : jobs.filter((j) => j.department === selectedDeptFilter);
-  const filteredCandidates = selectedDeptFilter === 'all'
-    ? candidates
-    : candidates.filter((c) => {
-        const j = jobs.find((job) => job.id === c.jobId);
-        return j?.department === selectedDeptFilter;
-      });
+  const filteredCandidates = deptCandidates.filter((c) => { const t = parseDay(c.appliedDate); return t !== null && t >= rangeStart && t <= now; });
+  const prevCount = deptCandidates.filter((c) => { const t = parseDay(c.appliedDate); return t !== null && t >= prevStart && t < rangeStart; }).length;
 
   // Calculate Funnel Metrics
+  const isQual = (c: Candidate) => c.benchmarkScore >= minScore;
   const totalApplied = filteredCandidates.length;
-  const benchmarkQualified = filteredCandidates.filter((c) => c.benchmarkScore >= 4.0).length;
+  const benchmarkQualified = filteredCandidates.filter(isQual).length;
   const interviewing = filteredCandidates.filter((c) => c.stage === 'Phỏng vấn' || c.stage === 'Đề nghị việc').length;
   const offered = filteredCandidates.filter((c) => c.stage === 'Đề nghị việc').length;
+  const rejected = filteredCandidates.filter((c) => c.stage === 'Đã từ chối').length;
   const avgScore = totalApplied > 0
     ? (filteredCandidates.reduce((acc, c) => acc + c.benchmarkScore, 0) / totalApplied).toFixed(1)
     : '0';
+  const growth = prevCount > 0 ? Math.round(((totalApplied - prevCount) / prevCount) * 100) : null;
+  const pct = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 100) : 0);
 
-  // Source Distribution Data for Pie Chart
-  const sourceStats = [
-    { name: 'TopCV Kênh Kết Nối', count: filteredCandidates.filter((c) => c.source === 'TopCV Kênh Kết Nối').length, color: '#007AFF' },
-    { name: 'LinkedIn Talent', count: filteredCandidates.filter((c) => c.source === 'LinkedIn').length, color: '#5856D6' },
-    { name: 'Email Tự Động Quét', count: filteredCandidates.filter((c) => c.source === 'Email Tự Động Quét').length, color: '#34C759' },
-    { name: 'Tải File Trực Tiếp', count: filteredCandidates.filter((c) => c.source === 'Tải File Trực Tiếp').length, color: '#FF9500' },
-  ];
+  // Nguồn hồ sơ: lấy đúng các nguồn có trong dữ liệu
+  const sourceStats = Array.from(new Set(filteredCandidates.map((c) => c.source || 'Chưa ghi nguồn')))
+    .map((name, i) => ({ name, count: filteredCandidates.filter((c) => (c.source || 'Chưa ghi nguồn') === name).length, color: PALETTE[i % PALETTE.length] }))
+    .sort((a, b) => b.count - a.count);
   const totalSourceCount = sourceStats.reduce((acc, curr) => acc + curr.count, 0) || 1;
 
-  // Department Aggregation for Bar Chart
-  const deptStats = Array.from(new Set(jobs.map((j) => j.department))).map((dept) => {
-    const deptCands = candidates.filter((c) => {
-      const job = jobs.find((j) => j.id === c.jobId);
-      return job?.department === dept;
-    });
-    return {
-      name: dept.replace('Khối ', ''),
-      applied: deptCands.length,
-      qualified: deptCands.filter((c) => c.benchmarkScore >= 4.0).length,
-      interview: deptCands.filter((c) => c.stage === 'Phỏng vấn' || c.stage === 'Đề nghị việc').length,
-      offered: deptCands.filter((c) => c.stage === 'Đề nghị việc').length,
-    };
+  const agg = (name: string, list: Candidate[]) => ({
+    name,
+    applied: list.length,
+    qualified: list.filter(isQual).length,
+    interview: list.filter((c) => c.stage === 'Phỏng vấn' || c.stage === 'Đề nghị việc').length,
+    offered: list.filter((c) => c.stage === 'Đề nghị việc').length,
   });
+  // Theo phòng ban
+  const deptStats = Array.from(new Set(filteredJobs.map((j) => j.department))).map((dept) =>
+    agg(dept || 'Chưa phân loại', filteredCandidates.filter((c) => jobs.find((j) => j.id === c.jobId)?.department === dept))
+  );
+  // Theo vị trí
+  const jobStats = filteredJobs.map((j) => agg(j.title, filteredCandidates.filter((c) => c.jobId === j.id)));
 
-  // Timeline Trends Data for Line Chart (6 Weeks)
-  const timelineData = [
-    { label: 'Tuần 1', applied: 3, qualified: 2, interview: 1, offered: 0 },
-    { label: 'Tuần 2', applied: 5, qualified: 3, interview: 2, offered: 1 },
-    { label: 'Tuần 3', applied: 8, qualified: 6, interview: 4, offered: 2 },
-    { label: 'Tuần 4', applied: 12, qualified: 9, interview: 7, offered: 3 },
-    { label: 'Tuần 5', applied: 16, qualified: 12, interview: 9, offered: 5 },
-    { label: 'Tuần 6', applied: totalApplied, qualified: benchmarkQualified, interview: interviewing, offered: offered },
-  ];
+  // Xu hướng 6 tuần gần nhất theo ngày ứng tuyển (đếm hồ sơ nộp trong từng tuần, giai đoạn hiện tại của các hồ sơ đó)
+  const timelineData = Array.from({ length: 6 }, (_, k) => {
+    const end = today0 + DAY - (5 - k) * 7 * DAY;
+    const start = end - 7 * DAY;
+    const list = deptCandidates.filter((c) => { const t = parseDay(c.appliedDate); return t !== null && t >= start && t < end; });
+    const d = new Date(start);
+    return { ...agg('', list), label: `Từ ${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}` };
+  });
+  const barStats = groupBy === 'job' ? jobStats : groupBy === 'timeline' ? timelineData.map((t) => ({ ...t, name: t.label })) : deptStats;
+
+  // Tiến độ theo JD: chỉ dựa vào giai đoạn ứng viên (ứng dụng chưa lưu chỉ tiêu tuyển, ngày nhận việc)
+  const progressOf = (qual: number, interv: number, off: number) =>
+    off > 0 ? 'Đã có đề nghị việc' : interv > 0 ? 'Đang phỏng vấn' : qual > 0 ? 'Có ứng viên đạt chuẩn' : 'Chưa có ứng viên đạt chuẩn';
 
   // 2.1: Kích hoạt Phân Tích Dữ Liệu Tuyển Dụng Bằng AI
   const aiKey = JSON.stringify([selectedDeptFilter, timeRange, totalApplied, benchmarkQualified, avgScore, interviewing, offered, sourceStats.map((x) => x.count)]);
@@ -206,12 +227,11 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ jobs, candidates }
 
       // Sheet 1: Tổng quan chỉ số theo JD
       const jdData = filteredJobs.map((j) => {
-        const cands = candidates.filter((c) => c.jobId === j.id);
-        const qual = cands.filter((c) => c.benchmarkScore >= 4.0).length;
+        const cands = filteredCandidates.filter((c) => c.jobId === j.id);
+        const qual = cands.filter(isQual).length;
         const interv = cands.filter((c) => c.stage === 'Phỏng vấn' || c.stage === 'Đề nghị việc').length;
         const off = cands.filter((c) => c.stage === 'Đề nghị việc').length;
         const rate = cands.length > 0 ? Math.round((qual / cands.length) * 100) : 0;
-        const target = j.level === 'Senior' ? 2 : j.level === 'Lead' ? 1 : 3;
 
         return {
           'Mã Vị Trí': j.id,
@@ -219,14 +239,12 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ jobs, candidates }
           'Phòng Ban': j.department,
           'Cấp Bậc': j.level,
           'Mức Lương Dự Kiến': j.salaryRange,
-          'Chỉ Tiêu Tuyển': target,
           'Tổng Số CV Nộp': cands.length,
-          'Đạt Chuẩn (≥4.0⭐)': qual,
-          'Đang Phỏng Vấn': interv,
-          'Đã Chốt Offer': off,
+          [`Đạt Chuẩn (≥${minScore})`]: qual,
+          'Phỏng Vấn Trở Lên': interv,
+          'Đề Nghị Việc': off,
           'Tỷ Lệ Đạt Chuẩn (%)': `${rate}%`,
-          'Thời Gian Tuyển TB': '14 ngày',
-          'Trạng Thái Tiến Độ': off >= target ? 'Đã hoàn thành' : qual >= target ? 'Tiến độ tốt' : 'Đang tuyển gấp',
+          'Tiến Độ': progressOf(qual, interv, off),
         };
       });
       const ws1 = XLSX.utils.json_to_sheet(jdData);
@@ -240,13 +258,13 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ jobs, candidates }
         'Số Điện Thoại': c.phone,
         'Vị Trí Tuyển Dụng': c.jobTitle,
         'Điểm Benchmark (5 Sao)': c.benchmarkScore,
-        'Điểm Kỹ Năng': c.matrixMatch?.skillsScore || 4.5,
-        'Điểm Kinh Nghiệm': c.matrixMatch?.experienceScore || 4.2,
+        'Điểm Kỹ Năng': c.matrixMatch?.skillsScore ?? '',
+        'Điểm Kinh Nghiệm': c.matrixMatch?.experienceScore ?? '',
         'Đề Xuất AI': c.recommendation,
         'Giai Đoạn Tuyển Dụng': c.stage,
         'Nguồn Ứng Tuyển': c.source,
         'Ngày Ứng Tuyển': c.appliedDate,
-        'Tài Khoản Upload': c.uploadedBy || 'Hệ thống ATS',
+        
       }));
       const ws2 = XLSX.utils.json_to_sheet(candData);
       XLSX.utils.book_append_sheet(wb, ws2, 'Danh_Sach_Ung_Vien');
@@ -256,7 +274,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ jobs, candidates }
         'Kênh Nguồn Tuyển Dụng': s.name,
         'Số Lượng Hồ Sơ': s.count,
         'Tỷ Trọng Nguồn (%)': `${Math.round((s.count / totalSourceCount) * 100)}%`,
-        'Đánh Giá Hiệu Quả': s.count > 0 ? 'Hiệu quả cao' : 'Cần đẩy mạnh',
+        'Đạt Chuẩn': filteredCandidates.filter((c) => (c.source || 'Chưa ghi nguồn') === s.name && isQual(c)).length,
       }));
       const ws3 = XLSX.utils.json_to_sheet(channelData);
       XLSX.utils.book_append_sheet(wb, ws3, 'Hieu_Qua_Kenh_Nguon');
@@ -282,23 +300,20 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ jobs, candidates }
       'Phòng ban',
       'Cấp bậc',
       'Mức lương',
-      'Chỉ tiêu tuyển',
       'Số ứng viên nộp',
-      'Đạt chuẩn >=4.0 sao',
-      'Số phỏng vấn',
-      'Đã gửi Offer',
+      `Đạt chuẩn >=${minScore}`,
+      'Phỏng vấn trở lên',
+      'Đề nghị việc',
       'Tỷ lệ đạt chuẩn (%)',
-      'Thời gian tuyển TB (ngày)',
       'Tiến độ',
     ];
 
     const rows = filteredJobs.map((j) => {
-      const cands = candidates.filter((c) => c.jobId === j.id);
-      const qual = cands.filter((c) => c.benchmarkScore >= 4.0).length;
+      const cands = filteredCandidates.filter((c) => c.jobId === j.id);
+      const qual = cands.filter(isQual).length;
       const interv = cands.filter((c) => c.stage === 'Phỏng vấn' || c.stage === 'Đề nghị việc').length;
       const off = cands.filter((c) => c.stage === 'Đề nghị việc').length;
       const rate = cands.length > 0 ? Math.round((qual / cands.length) * 100) : 0;
-      const target = j.level === 'Senior' ? 2 : j.level === 'Lead' ? 1 : 3;
 
       return [
         j.id,
@@ -306,14 +321,12 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ jobs, candidates }
         `"${j.department}"`,
         j.level,
         `"${j.salaryRange}"`,
-        target,
         cands.length,
         qual,
         interv,
         off,
         `${rate}%`,
-        '14 ngày',
-        off >= target ? 'Đã hoàn thành' : qual >= target ? 'Tiến độ tốt' : 'Đang tuyển gấp',
+        progressOf(qual, interv, off),
       ].join(',');
     });
 
@@ -520,7 +533,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ jobs, candidates }
               <div className="p-4 rounded-[18px] neumorphic-card space-y-2">
                 <span className="font-bold text-xs text-[#1C1C1E] dark:text-white flex items-center gap-1.5">
                   <Clock className="w-3.5 h-3.5 text-[#FF9500]" />
-                  <span>Dự Báo Tiến Độ (30 - 60 Ngày)</span>
+                  <span>Nhận định xu hướng của AI (tham khảo)</span>
                 </span>
                 <p className="text-[#3C3C43] dark:text-[#EBEBF5]/85 text-[11px] leading-relaxed">
                   {aiInsights.forecast}
@@ -587,14 +600,18 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ jobs, candidates }
           </div>
           <div className="mt-3 flex items-baseline gap-2">
             <span className="text-3xl font-extrabold text-[#1C1C1E] dark:text-white tabular-nums tracking-tight">{totalApplied}</span>
-            <span className="text-xs text-[#34C759] dark:text-[#30D158] font-semibold">+18% tăng trưởng</span>
+            {growth !== null && (
+              <span className={`text-xs font-semibold ${growth >= 0 ? 'text-[#34C759] dark:text-[#30D158]' : 'text-[#FF3B30]'}`}>{growth >= 0 ? '+' : ''}{growth}% so với kỳ trước</span>
+            )}
           </div>
-          <p className="mt-1 text-[11px] text-[#8E8E93]">Từ hòm thư, kênh kết nối và tải file</p>
+          <p className="mt-1 text-[11px] text-[#8E8E93]">
+            Theo ngày ứng tuyển trong kỳ đã chọn{growth === null ? ' · kỳ trước chưa có hồ sơ để so sánh' : ` · kỳ trước: ${prevCount}`}{noDate ? ` · ${noDate} hồ sơ không có ngày ứng tuyển, không tính` : ''}
+          </p>
         </div>
 
         <div className="neumorphic-card neumorphic-card-hover p-5 rounded-[22px] transition-all">
           <div className="flex items-center justify-between text-xs text-[#8E8E93] font-semibold">
-            <span>Đạt chuẩn Benchmark (≥ 4.0 ⭐)</span>
+            <span>Đạt chuẩn (≥ {minScore} điểm)</span>
             <div className="w-8 h-8 rounded-[10px] bg-[#34C759]/12 text-[#34C759] dark:text-[#30D158] flex items-center justify-center">
               <Award className="w-4 h-4" />
             </div>
@@ -605,35 +622,35 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ jobs, candidates }
             </span>
             <span className="text-xs text-[#8E8E93] font-medium tabular-nums">({benchmarkQualified} ứng viên)</span>
           </div>
-          <p className="mt-1 text-[11px] text-[#8E8E93]">Đánh giá chuẩn ma trận 5 chiều</p>
+          <p className="mt-1 text-[11px] text-[#8E8E93]">Ngưỡng đạt lấy theo Cài đặt → Cấu hình Benchmark</p>
         </div>
 
         <div className="neumorphic-card neumorphic-card-hover p-5 rounded-[22px] transition-all">
           <div className="flex items-center justify-between text-xs text-[#8E8E93] font-semibold">
-            <span>Thời gian tuyển TB (Time-to-Hire)</span>
+            <span>Điểm đánh giá trung bình</span>
             <div className="w-8 h-8 rounded-[10px] bg-[#FF9500]/12 text-[#FF9500] flex items-center justify-center">
-              <Clock className="w-4 h-4" />
+              <Star className="w-4 h-4" />
             </div>
           </div>
           <div className="mt-3 flex items-baseline gap-2">
-            <span className="text-3xl font-extrabold text-[#1C1C1E] dark:text-white tabular-nums tracking-tight">14.5</span>
-            <span className="text-xs text-[#8E8E93] font-medium">ngày / vị trí</span>
+            <span className="text-3xl font-extrabold text-[#1C1C1E] dark:text-white tabular-nums tracking-tight">{totalApplied ? avgScore : '—'}</span>
+            <span className="text-xs text-[#8E8E93] font-medium">/ 5 điểm</span>
           </div>
-          <p className="mt-1 text-[11px] text-[#34C759] dark:text-[#30D158] font-semibold">Nhanh hơn 3.2 ngày so với tiêu chuẩn</p>
+          <p className="mt-1 text-[11px] text-[#8E8E93]">Trung bình điểm chấm CV của {totalApplied} hồ sơ trong kỳ</p>
         </div>
 
         <div className="neumorphic-card neumorphic-card-hover p-5 rounded-[22px] transition-all">
           <div className="flex items-center justify-between text-xs text-[#8E8E93] font-semibold">
-            <span>Tỷ lệ chấp thuận Offer</span>
+            <span>Tỷ lệ đề nghị việc</span>
             <div className="w-8 h-8 rounded-[10px] bg-[#5856D6]/12 text-[#5856D6] dark:text-[#5E5CE6] flex items-center justify-center">
               <TrendingUp className="w-4 h-4" />
             </div>
           </div>
           <div className="mt-3 flex items-baseline gap-2">
-            <span className="text-3xl font-extrabold text-[#1C1C1E] dark:text-white tabular-nums tracking-tight">91.4%</span>
-            <span className="text-xs text-[#34C759] dark:text-[#30D158] font-semibold tabular-nums">({offered} nhận việc)</span>
+            <span className="text-3xl font-extrabold text-[#1C1C1E] dark:text-white tabular-nums tracking-tight">{pct(offered, totalApplied)}%</span>
+            <span className="text-xs text-[#8E8E93] font-medium tabular-nums">({offered}/{totalApplied} hồ sơ)</span>
           </div>
-          <p className="mt-1 text-[11px] text-[#8E8E93]">Độ hài lòng đãi ngộ cao</p>
+          <p className="mt-1 text-[11px] text-[#8E8E93]">Số hồ sơ ở giai đoạn Đề nghị việc · {rejected} hồ sơ đã từ chối. Thời gian tuyển và tỷ lệ nhận việc chưa tính được vì ứng dụng chưa ghi ngày nhận việc.</p>
         </div>
       </div>
 
@@ -693,7 +710,8 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ jobs, candidates }
               className="px-3 py-1.5 neumorphic-inset rounded-[12px] text-[#1C1C1E] dark:text-white font-semibold cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#007AFF]/35"
             >
               <option value="department">Theo Phòng Ban / Khối</option>
-              <option value="timeline">Theo Dòng Thời Gian (Tuần)</option>
+              <option value="job">Theo Vị Trí Tuyển Dụng</option>
+              <option value="timeline">Theo Tuần (6 tuần gần nhất)</option>
             </select>
           </div>
         </div>
@@ -727,7 +745,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ jobs, candidates }
             />
             <span className="flex items-center gap-1.5 font-medium text-[#3C3C43] dark:text-[#EBEBF5]">
               <span className="w-2.5 h-2.5 rounded-full bg-[#34C759] inline-block" />
-              <span>Đạt Benchmark ≥ 4.0 ⭐</span>
+              <span>Đạt chuẩn ≥ {minScore}</span>
             </span>
           </label>
 
@@ -753,7 +771,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ jobs, candidates }
             />
             <span className="flex items-center gap-1.5 font-medium text-[#3C3C43] dark:text-[#EBEBF5]">
               <span className="w-2.5 h-2.5 rounded-full bg-[#5856D6] inline-block" />
-              <span>Đề xuất việc (Offer)</span>
+              <span>Đề nghị việc</span>
             </span>
           </label>
         </div>
@@ -859,21 +877,22 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ jobs, candidates }
                   </h3>
                 </div>
                 <p className="text-xs text-[#8E8E93] dark:text-[#98989D] mt-1">
-                  So sánh trực quan giữa Tiếp nhận, Đạt chuẩn, Phỏng vấn và Offer
+                  So sánh Tiếp nhận, Đạt chuẩn, Phỏng vấn và Đề nghị việc
                 </p>
               </div>
             </div>
 
             {/* SVG / HTML Grouped Bar Chart */}
             <div className="space-y-4 pt-2">
-              {deptStats.map((item, idx) => {
-                const maxVal = Math.max(...deptStats.map((d) => d.applied), 1);
+              {!barStats.length && <p className="text-xs text-[#8E8E93]">Chưa có dữ liệu.</p>}
+              {barStats.map((item, idx) => {
+                const maxVal = Math.max(...barStats.map((d) => d.applied), 1);
                 return (
                   <div key={idx} className="space-y-1.5 text-xs p-3 rounded-[16px] neumorphic-inset">
                     <div className="flex flex-wrap justify-between items-center gap-2">
                       <span className="font-bold text-[#1C1C1E] dark:text-white">{item.name}</span>
                       <span className="text-[11px] font-mono tabular-nums text-[#8E8E93] dark:text-[#98989D]">
-                        Tổng: {item.applied} CV · Đạt chuẩn: {item.qualified} · PV: {item.interview} · Offer: {item.offered}
+                        Tổng: {item.applied} CV · Đạt chuẩn: {item.qualified} · PV: {item.interview} · Đề nghị việc: {item.offered}
                       </span>
                     </div>
 
@@ -881,7 +900,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ jobs, candidates }
                     <div className="space-y-1.5 pt-1">
                       {overlayApplied && (
                         <div className="flex items-center gap-2.5">
-                          <span className="text-[11px] text-[#8E8E93] dark:text-[#98989D] w-18 shrink-0">Tiếp nhận:</span>
+                          <span className="text-[11px] text-[#8E8E93] dark:text-[#98989D] w-24 shrink-0">Tiếp nhận:</span>
                           <div className="flex-1 bg-black/[0.06] dark:bg-white/[0.08] h-2.5 rounded-full overflow-hidden">
                             <div
                               className="bg-[#007AFF] dark:bg-[#0A84FF] h-full rounded-full transition-all duration-500"
@@ -894,7 +913,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ jobs, candidates }
 
                       {overlayQualified && (
                         <div className="flex items-center gap-2.5">
-                          <span className="text-[11px] text-[#8E8E93] dark:text-[#98989D] w-18 shrink-0">Đạt chuẩn:</span>
+                          <span className="text-[11px] text-[#8E8E93] dark:text-[#98989D] w-24 shrink-0">Đạt chuẩn:</span>
                           <div className="flex-1 bg-black/[0.06] dark:bg-white/[0.08] h-2.5 rounded-full overflow-hidden">
                             <div
                               className="bg-[#34C759] dark:bg-[#30D158] h-full rounded-full transition-all duration-500"
@@ -907,7 +926,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ jobs, candidates }
 
                       {overlayInterview && (
                         <div className="flex items-center gap-2.5">
-                          <span className="text-[11px] text-[#8E8E93] dark:text-[#98989D] w-18 shrink-0">Phỏng vấn:</span>
+                          <span className="text-[11px] text-[#8E8E93] dark:text-[#98989D] w-24 shrink-0">Phỏng vấn:</span>
                           <div className="flex-1 bg-black/[0.06] dark:bg-white/[0.08] h-2.5 rounded-full overflow-hidden">
                             <div
                               className="bg-[#FF9500] dark:bg-[#FF9F0A] h-full rounded-full transition-all duration-500"
@@ -920,7 +939,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ jobs, candidates }
 
                       {overlayOffered && (
                         <div className="flex items-center gap-2.5">
-                          <span className="text-[11px] text-[#8E8E93] dark:text-[#98989D] w-18 shrink-0">Đã offer:</span>
+                          <span className="text-[11px] text-[#8E8E93] dark:text-[#98989D] w-24 shrink-0">Đề nghị việc:</span>
                           <div className="flex-1 bg-black/[0.06] dark:bg-white/[0.08] h-2.5 rounded-full overflow-hidden">
                             <div
                               className="bg-[#5856D6] dark:bg-[#5E5CE6] h-full rounded-full transition-all duration-500"
@@ -948,11 +967,11 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ jobs, candidates }
                     <LineIcon className="w-4 h-4" />
                   </div>
                   <h3 className="text-sm font-bold text-[#1C1C1E] dark:text-white tracking-tight">
-                    3. Biểu Đồ Đường Kẻ: Xu Hướng Tuyển Dụng Theo Dòng Thời Gian (Weekly Trend Line)
+                    3. Biểu Đồ Đường: Hồ Sơ Nộp Theo Tuần (6 tuần gần nhất)
                   </h3>
                 </div>
                 <p className="text-xs text-[#8E8E93] dark:text-[#98989D] mt-1">
-                  Biểu diễn đường cong tăng trưởng hồ sơ nộp, số lượng vượt qua thẩm định và tiến độ offer qua các tuần
+                  Số hồ sơ nộp trong từng tuần theo ngày ứng tuyển, kèm số hồ sơ đó hiện đã đạt chuẩn, phỏng vấn, đề nghị việc
                 </p>
               </div>
 
@@ -967,7 +986,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ jobs, candidates }
                 {overlayQualified && (
                   <span className="flex items-center gap-1.5 text-[#34C759] dark:text-[#30D158]">
                     <span className="w-3 h-0.5 bg-[#34C759] dark:bg-[#30D158] inline-block rounded-full" />
-                    <span>Đạt Benchmark</span>
+                    <span>Đạt chuẩn</span>
                   </span>
                 )}
                 {overlayInterview && (
@@ -979,7 +998,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ jobs, candidates }
                 {overlayOffered && (
                   <span className="flex items-center gap-1.5 text-[#5856D6] dark:text-[#5E5CE6]">
                     <span className="w-3 h-0.5 bg-[#5856D6] dark:bg-[#5E5CE6] inline-block rounded-full" />
-                    <span>Đã Offer</span>
+                    <span>Đề nghị việc</span>
                   </span>
                 )}
               </div>
@@ -1103,7 +1122,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ jobs, candidates }
               Bảng Số Liệu Chi Tiết Tuyển Dụng Theo Từng Vị Trí ({filteredJobs.length} vị trí)
             </h3>
             <p className="text-xs text-[#8E8E93] dark:text-[#98989D] mt-0.5">
-              Thống kê đầy đủ chỉ tiêu, số lượng hồ sơ tiếp nhận, tỷ lệ đạt benchmark 5 sao và thời gian tuyển
+              Số hồ sơ nộp trong kỳ đã chọn, số đạt chuẩn, phỏng vấn, đề nghị việc của từng vị trí
             </p>
           </div>
 
@@ -1124,23 +1143,21 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ jobs, candidates }
                 <th className="py-3.5 px-4">Vị Trí Tuyển Dụng</th>
                 <th className="py-3.5 px-4">Phòng Ban</th>
                 <th className="py-3.5 px-4">Cấp Bậc</th>
-                <th className="py-3.5 px-4 text-center">Chỉ Tiêu</th>
                 <th className="py-3.5 px-4 text-center">Đã Nộp</th>
-                <th className="py-3.5 px-4 text-center">Đạt Chuẩn (≥4.0 ⭐)</th>
+                <th className="py-3.5 px-4 text-center">Đạt Chuẩn (≥{minScore})</th>
                 <th className="py-3.5 px-4 text-center">Phỏng Vấn</th>
-                <th className="py-3.5 px-4 text-center">Đã Offer</th>
+                <th className="py-3.5 px-4 text-center">Đề Nghị Việc</th>
                 <th className="py-3.5 px-4 text-center">Tỷ Lệ Đạt</th>
                 <th className="py-3.5 px-4 text-right">Tiến Độ</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-black/[0.05] dark:divide-white/[0.06]">
               {filteredJobs.map((job) => {
-                const cands = candidates.filter((c) => c.jobId === job.id);
-                const qual = cands.filter((c) => c.benchmarkScore >= 4.0).length;
+                const cands = filteredCandidates.filter((c) => c.jobId === job.id);
+                const qual = cands.filter(isQual).length;
                 const interv = cands.filter((c) => c.stage === 'Phỏng vấn' || c.stage === 'Đề nghị việc').length;
                 const off = cands.filter((c) => c.stage === 'Đề nghị việc').length;
                 const rate = cands.length > 0 ? Math.round((qual / cands.length) * 100) : 0;
-                const target = job.level === 'Senior' ? 2 : job.level === 'Lead' ? 1 : 3;
 
                 return (
                   <tr key={job.id} className="hover:bg-[#007AFF]/[0.04] dark:hover:bg-white/[0.04] transition-colors">
@@ -1152,7 +1169,6 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ jobs, candidates }
                         {job.level}
                       </span>
                     </td>
-                    <td className="py-3.5 px-4 text-center font-mono font-bold tabular-nums text-[#1C1C1E] dark:text-white whitespace-nowrap">{target}</td>
                     <td className="py-3.5 px-4 text-center font-mono font-bold tabular-nums text-[#007AFF] dark:text-[#0A84FF] whitespace-nowrap">{cands.length}</td>
                     <td className="py-3.5 px-4 text-center font-mono font-bold tabular-nums text-[#34C759] dark:text-[#30D158] whitespace-nowrap">{qual}</td>
                     <td className="py-3.5 px-4 text-center font-mono font-bold tabular-nums text-[#FF9500] dark:text-[#FF9F0A] whitespace-nowrap">{interv}</td>
@@ -1161,14 +1177,14 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ jobs, candidates }
                     <td className="py-3.5 px-4 text-right whitespace-nowrap">
                       <span
                         className={`text-[11px] font-semibold px-2.5 py-1 rounded-full whitespace-nowrap ${
-                          off >= target
+                          off > 0
                             ? 'bg-[#5856D6]/12 text-[#5856D6] dark:text-[#5E5CE6]'
-                            : qual >= target
+                            : interv > 0 || qual > 0
                             ? 'bg-[#34C759]/12 text-[#248A3D] dark:text-[#30D158]'
                             : 'bg-[#FF9500]/12 text-[#C93400] dark:text-[#FF9F0A]'
                         }`}
                       >
-                        {off >= target ? 'Đã hoàn thành' : qual >= target ? 'Tiến độ tốt' : 'Đang tuyển'}
+                        {progressOf(qual, interv, off)}
                       </span>
                     </td>
                   </tr>
