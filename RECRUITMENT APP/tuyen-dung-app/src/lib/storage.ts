@@ -5,7 +5,7 @@
 type Any = any;
 
 export interface Backend {
-  kind: 'folder' | 'browser';
+  kind: 'folder' | 'browser' | 'cloud';
   label: string;
   read(name: string): Promise<Any>;
   write(name: string, data: Any): Promise<void>;
@@ -48,6 +48,47 @@ export function folderBackend(fs: Any, root: string): Backend {
       await fs.writeFile(f + '.tmp', JSON.stringify(data, null, 1), 'utf8');
       if (await fs.exists(f)) await fs.copyFile(f, f + '.bak').catch(() => {});
       await fs.rename(f + '.tmp', f);
+    },
+  };
+}
+
+// ---- Cơ sở dữ liệu của artifact trên claude.ai ----
+// Bảng dạng danh sách: mỗi phần tử là một document (giới hạn 256 KiB/document); bảng cài đặt: một document.
+const safeId = (id: string) => String(id).replace(/[^A-Za-z0-9_\-.~:@+]/g, '_').slice(0, 200) || 'x';
+export function cloudBackend(db: Any): Backend {
+  const last: Record<string, Map<string, string>> = {};
+  const isDoc = (n: string) => n.startsWith('settings_');
+  const docPath = (n: string) => `settings/${n.slice('settings_'.length)}`;
+  return {
+    kind: 'cloud',
+    label: 'Cơ sở dữ liệu của artifact trên claude.ai',
+    async read(n) {
+      if (isDoc(n)) {
+        const s = await db.doc(docPath(n)).get();
+        return s.exists ? s.data() : undefined;
+      }
+      const snap = await db.collection(n).limit(1000).get();
+      // Thứ tự hiển thị do từng phân hệ tự sắp (theo mã, ngày)
+      const items = snap.docs.map((d: Any) => { const v = { ...d.data() }; const id = v._id || d.id; delete v._id; return { ...v, id }; });
+      last[n] = new Map(items.map((x: Any) => [String(x.id), JSON.stringify(x)]));
+      return snap.empty ? undefined : items;
+    },
+    async write(n, data) {
+      if (isDoc(n)) return db.doc(docPath(n)).set(JSON.parse(JSON.stringify(data ?? {})));
+      const prev = last[n] || new Map();
+      const next = new Map<string, string>();
+      const list: Any[] = Array.isArray(data) ? data : [];
+      for (const x of list) {
+        const id = String(x.id);
+        const j = JSON.stringify(x);
+        next.set(id, j);
+        if (prev.get(id) === j) continue;
+        const body = JSON.parse(j);
+        delete body.id;
+        await db.doc(`${n}/${safeId(id)}`).set({ ...body, _id: id });
+      }
+      for (const id of prev.keys()) if (!next.has(id)) await db.doc(`${n}/${safeId(id)}`).delete();
+      last[n] = next;
     },
   };
 }

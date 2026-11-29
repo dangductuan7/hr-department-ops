@@ -21,7 +21,7 @@ export function ProfileStoragePanel({
   profile: UserProfileCfg;
   onUpdateProfile: (p: UserProfileCfg) => void;
   storageLabel: string;
-  storageKind: 'folder' | 'browser';
+  storageKind: 'folder' | 'browser' | 'cloud';
   onChangeStorage: () => void;
 }) {
   const [draft, setDraft] = useState(profile);
@@ -87,12 +87,12 @@ export function ProfileStoragePanel({
           <div className="min-w-0">
             <h3 className="text-[17px] font-bold text-[#1C1C1E] dark:text-white tracking-tight">Nơi lưu dữ liệu</h3>
             <p className="text-[12px] text-[#8E8E93] break-all">
-              {storageKind === 'folder' ? <>Thư mục trên máy: <span className="font-mono text-[#1C1C1E] dark:text-white">{storageLabel}</span></> : 'Bộ nhớ của trình duyệt này (nên xuất bản sao lưu thường xuyên)'}
+              {storageKind === 'cloud' ? 'Cơ sở dữ liệu của artifact trên claude.ai: dùng được trên mọi thiết bị đăng nhập cùng tài khoản.' : storageKind === 'folder' ? <>Thư mục trên máy: <span className="font-mono text-[#1C1C1E] dark:text-white">{storageLabel}</span></> : 'Bộ nhớ của trình duyệt này (nên xuất bản sao lưu thường xuyên)'}
             </p>
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={onChangeStorage} className={`${btn} btn-fluent-glass`}><HardDrive className="w-3.5 h-3.5" />Đổi nơi lưu</button>
+          {storageKind === 'folder' && <button type="button" onClick={onChangeStorage} className={`${btn} btn-fluent-glass`}><HardDrive className="w-3.5 h-3.5" />Đổi nơi lưu</button>}
           {storageKind === 'folder' && <button type="button" onClick={openFolder} className={`${btn} btn-fluent-glass`}><FolderOpen className="w-3.5 h-3.5" />Mở thư mục</button>}
           <button type="button" onClick={exportBackup} className={`${btn} btn-fluent-glass`}><Download className="w-3.5 h-3.5" />Xuất bản sao lưu</button>
           <button type="button" onClick={() => fileRef.current?.click()} className={`${btn} btn-fluent-glass`}><Upload className="w-3.5 h-3.5" />Khôi phục từ bản sao lưu</button>

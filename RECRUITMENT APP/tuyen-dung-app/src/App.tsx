@@ -37,7 +37,7 @@ const nowStr = () => {
 };
 const blankProfile = (name: string): Any => ({ fullName: name, phone: '', identityNumber: '', dateOfBirth: '', gender: 'Khác', address: '', jobTitle: '' });
 
-export default function App({ storageLabel, storageKind, onChangeStorage }: { storageLabel: string; storageKind: 'folder' | 'browser'; onChangeStorage: () => void }) {
+export default function App({ storageLabel, storageKind, onChangeStorage }: { storageLabel: string; storageKind: 'folder' | 'browser' | 'cloud'; onChangeStorage: () => void }) {
   const [activeTab, setActiveTab] = useState<TabType>('dashboard');
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   // Giao diện mặc định: Sáng (người dùng vẫn bật Tối bằng nút mặt trăng)

@@ -99,7 +99,7 @@ interface AdminViewProps {
   profile: UserProfileCfg;
   onUpdateProfile: (p: UserProfileCfg) => void;
   storageLabel: string;
-  storageKind: 'folder' | 'browser';
+  storageKind: 'folder' | 'browser' | 'cloud';
   onChangeStorage: () => void;
 }
 

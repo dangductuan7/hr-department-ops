@@ -6,7 +6,7 @@ Bản rút từ SEICO Recruitment app, bỏ mọi yếu tố gắn với SEICO, 
 
 | Hạng mục | Bản SEICO (`../lea-os`) | Bản dùng chung (thư mục này) |
 |---|---|---|
-| Nơi lưu dữ liệu | Cơ sở dữ liệu artifact (bản offline: `D:\A - DATA\00 - WORK\O - SEICO-APP\APP-DATA`) | Người dùng chọn khi cài: thư mục trên máy (ứng dụng máy tính) hoặc bộ nhớ trình duyệt |
+| Nơi lưu dữ liệu | Cơ sở dữ liệu artifact (bản offline: `D:\A - DATA\00 - WORK\O - SEICO-APP\APP-DATA`) | Cơ sở dữ liệu của artifact trên claude.ai (xem ngoài claude.ai thì dùng bộ nhớ trình duyệt) |
 | Tài khoản | Nhiều người, phân quyền, nhật ký kiểm toán | Một tài khoản duy nhất, không phân quyền |
 | Dữ liệu ban đầu | 9 JD, 69 ứng viên SEICO, sơ đồ tổ chức SEICO | Trống |
 | Ngữ cảnh AI | SEICO (giờ làm việc, hr@seico.vn) | Lấy từ Cài đặt → Hồ sơ người dùng |

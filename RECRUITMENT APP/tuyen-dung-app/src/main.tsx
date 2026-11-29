@@ -1,9 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
-import { StorageSetup } from './components/StorageSetup';
-import { Backend, CFG_FILE, browserBackend, dailyBackup, desktopP, folderBackend, readLocalCfg } from './lib/storage';
-import { currentBackend, flush, initStore, snapshot } from './lib/store';
+import { browserBackend, cloudBackend } from './lib/storage';
+import { currentBackend, initStore } from './lib/store';
 import './index.css';
 import { installApiShim } from './lib/api';
 import { saveFile, toast } from './lib/runtime';
@@ -70,72 +69,27 @@ HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement) {
   return origClick.call(this);
 };
 
-// 4. Biểu tượng riêng của ứng dụng máy tính (thanh tác vụ, Dock)
-import { LOGO_PNG } from './lib/logo';
-const drawIcon = () => LOGO_PNG;
-
-// 5. Khởi động: xác định nơi lưu dữ liệu, chưa có thì hỏi người dùng
+// 4. Khởi động: dữ liệu lưu trong cơ sở dữ liệu của artifact trên claude.ai;
+//    trình xem không có cơ sở dữ liệu (chưa đăng nhập, xem ngoài claude.ai) thì dùng bộ nhớ trình duyệt.
 function Root() {
-  const [phase, setPhase] = useState<'loading' | 'setup' | 'app'>('loading');
-  const [desktop, setDesktop] = useState<any>(null);
-  const [savedPath, setSavedPath] = useState<string | undefined>();
-  const [changing, setChanging] = useState(false);
-  const [gen, setGen] = useState(0);
-
+  const [ready, setReady] = useState(false);
+  const [err, setErr] = useState('');
   useEffect(() => {
     (async () => {
-      const d = await desktopP;
-      setDesktop(d);
-      const cfg = readLocalCfg();
       try {
-        if (d?.fs) {
-          d.app?.dock?.setIcon(drawIcon()).catch(() => {});
-          setSavedPath(cfg?.path);
-          // Chỉ đọc tệp khi quyền đã có sẵn: không bật hộp thoại xin quyền lúc vừa mở
-          const st = await d.permissions.state('full-access').catch(() => 'unavailable');
-          if (st === 'granted') {
-            const f = await d.fs.readFile(CFG_FILE, 'utf8').then(JSON.parse).catch(() => cfg);
-            if (f?.path && (await d.fs.exists(f.path))) {
-              await initStore(folderBackend(d.fs, f.path));
-              dailyBackup(d, f.path).catch(() => {});
-              return setPhase('app');
-            }
-            setSavedPath(f?.path);
-          }
-        } else if (cfg?.kind === 'browser') {
-          await initStore(browserBackend());
-          return setPhase('app');
-        }
-      } catch {}
-      setPhase('setup');
+        const cl: any = (window as any).claude;
+        const db = cl?.use ? await cl.use('db').catch(() => null) : null;
+        await initStore(db ? cloudBackend(db) : browserBackend());
+        setReady(true);
+      } catch (e: any) {
+        setErr(e?.message || String(e));
+      }
     })();
   }, []);
-
-  async function ready(b: Backend, mode: 'keep' | 'copy') {
-    if (changing && mode === 'copy' && currentBackend()) {
-      await flush();
-      const snap = snapshot();
-      for (const [t, v] of Object.entries(snap)) if (v !== undefined) await b.write(t, v);
-    }
-    await initStore(b);
-    if (b.kind === 'folder' && desktop?.fs) dailyBackup(desktop, b.label).catch(() => {});
-    setChanging(false);
-    setGen((g) => g + 1);
-    setPhase('app');
-  }
-
-  if (phase === 'loading') return <div className="min-h-[100dvh] fluent-ambient-bg flex items-center justify-center text-sm text-[#8E8E93]">Đang mở dữ liệu…</div>;
-  if (phase === 'setup' || changing)
-    return (
-      <StorageSetup
-        desktop={desktop}
-        savedPath={changing ? currentBackend()?.label : savedPath}
-        current={changing ? currentBackend() : null}
-        onReady={ready}
-        onCancel={changing ? () => setChanging(false) : undefined}
-      />
-    );
-  return <App key={gen} storageLabel={currentBackend()?.label || ''} storageKind={currentBackend()?.kind || 'browser'} onChangeStorage={() => setChanging(true)} />;
+  if (err) return <div className="min-h-[100dvh] fluent-ambient-bg flex items-center justify-center p-6 text-sm text-center">Không mở được dữ liệu: {err}. Tải lại trang để thử lại.</div>;
+  if (!ready) return <div className="min-h-[100dvh] fluent-ambient-bg flex items-center justify-center text-sm text-[#8E8E93]">Đang mở dữ liệu…</div>;
+  const b = currentBackend();
+  return <App storageLabel={b?.label || ''} storageKind={b?.kind || 'browser'} onChangeStorage={() => {}} />;
 }
 
 createRoot(document.getElementById('root')!).render(<Root />);
