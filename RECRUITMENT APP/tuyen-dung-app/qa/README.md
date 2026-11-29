@@ -9,5 +9,6 @@ node qa/scen.js     # kịch bản dữ liệu chính
 node qa/scen2.js    # biểu mẫu Cài đặt, kênh, ghi chú, JD
 node qa/ana.js      # đối chiếu Báo cáo & Phân tích, Excel, CSV với expected.json
 node qa/resp.js     # tràn ngang ở 360–1920 px
+node qa/local.js    # chọn thư mục CV trên máy (qa/CVs), nhập, chống trùng, không gửi tệp lên mạng
 ```
 expected.json tính cho ngày 29/11/2026; chạy ngày khác cần tính lại.

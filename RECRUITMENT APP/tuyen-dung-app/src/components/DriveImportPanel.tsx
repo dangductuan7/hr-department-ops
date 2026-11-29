@@ -1,9 +1,8 @@
 import React, { useRef, useState } from 'react';
-import { FolderInput, Square, CloudDownload } from 'lucide-react';
+import { FolderInput, FolderOpen, Square, CloudDownload } from 'lucide-react';
 import { caps } from '../lib/runtime';
 import { analyzeCv } from '../lib/api';
 import { extractText } from '../lib/extract';
-import { desktopP } from '../lib/storage';
 import { Candidate, JobPosition } from '../types';
 
 type Any = any;
@@ -29,26 +28,21 @@ const MSG: Record<string, string> = {
 export interface DriveFolder { id: string; name: string; jobId: string }
 export interface DriveConfig { rootId?: string; rootName?: string; folders: DriveFolder[]; lastSyncAt?: string; source?: 'local' | 'drive'; localDir?: string }
 
-// Nguồn "thư mục trên máy" (ứng dụng máy tính): cùng giao diện với công cụ Google Drive để dùng chung luồng nhập
+// Nguồn "thư mục trên máy tính": người dùng chọn thư mục bằng hộp chọn của trình duyệt.
+// Tệp CV chỉ được đọc trong trình duyệt, không tải lên Google Drive hay máy chủ; chỉ lưu kết quả chấm.
 const L = 'local:';
 const CV_EXT = /\.(pdf|docx|txt)$/i;
-function localSource(fs: Any) {
-  return {
-    async callTool(_s: string, tool: string, args: Any) {
-      if (tool === 'search_files') {
-        const dir = String(/parentId = '(.*)'/.exec(args.query)?.[1] || '').slice(L.length);
-        const files = (await fs.readdir(dir))
-          .filter((e: Any) => e.isDirectory || (e.isFile && CV_EXT.test(e.name) && !e.name.startsWith('~$')))
-          .map((e: Any) => ({ id: L + dir.replace(/[\\/]+$/, '') + '/' + e.name, title: e.name, mimeType: e.isDirectory ? FOLDER : 'file' }));
-        return { payload: { files } };
-      }
-      const path = String(args.fileId).slice(L.length);
-      const bytes = await fs.readFile(path);
-      const name = path.split(/[\\/]/).pop() || 'cv';
-      return { payload: { fileContent: await extractText(new File([bytes], name)) } };
-    },
-  };
+const ARCHIVE = /archive|luu tru|lưu trữ/i;
+async function fileKey(f: File & { webkitRelativePath?: string }) {
+  const raw = `${f.webkitRelativePath || f.name}|${f.size}|${f.lastModified}`;
+  try {
+    const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw));
+    return L + [...new Uint8Array(h)].slice(0, 12).map((b) => b.toString(16).padStart(2, '0')).join('');
+  } catch {
+    return L + raw;
+  }
 }
+interface ImportItem { key: string; title: string; folderId: string; folderName: string; jobId: string; read: () => Promise<string>; url?: string }
 
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd');
 
@@ -83,32 +77,45 @@ export function DriveImportPanel({
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const stop = useRef(false);
-  const [fsApi, setFsApi] = useState<Any>(null);
-  React.useEffect(() => { desktopP.then((d: Any) => d?.fs && setFsApi(d.fs)); }, []);
-  const source: 'local' | 'drive' = fsApi ? config.source || 'local' : 'drive';
-  const rootOf = () => (source === 'local' ? (config.localDir ? L + config.localDir : '') : config.rootId || '');
-  const srcName = source === 'local' ? 'thư mục trên máy' : 'Google Drive';
+  const source: 'local' | 'drive' = config.source === 'drive' ? 'drive' : 'local';
+  const srcName = source === 'local' ? 'thư mục trên máy tính' : 'Google Drive';
   const imported = candidates.filter((c: Any) => c.driveFileId && String(c.driveFileId).startsWith(L) === (source === 'local')).length;
-  const [editing, setEditing] = useState(!rootOf());
+  const [picked, setPicked] = useState<File[]>([]);
+  const [pickedName, setPickedName] = useState('');
+  const pickRef = useRef<HTMLInputElement>(null);
+  const [editing, setEditing] = useState(source === 'drive' && !config.rootId);
   const [link, setLink] = useState('');
-  const saveLocal = async () => {
-    const dir = link.trim();
-    if (!dir) return setMsg('Nhập đường dẫn thư mục chứa CV, ví dụ ~/Documents/CV');
-    try {
-      await fsApi.readdir(dir);
-      onUpdateConfig({ ...config, source: 'local', localDir: dir, folders: dir === config.localDir ? config.folders : [] });
-      setEditing(false); setLink(''); setMsg('Đã lưu thư mục CV. Bấm "Nhập CV mới" để nhập.');
-    } catch (e: Any) {
-      setMsg('Không đọc được thư mục này: ' + (e?.message || e));
-    }
+  const rootOf = () => (source === 'local' ? pickedName : config.rootId || '');
+  const onPick = (list: FileList | null) => {
+    const all = Array.from(list || []) as (File & { webkitRelativePath?: string })[];
+    const cvs = all.filter((f) => CV_EXT.test(f.name) && !f.name.startsWith('~$') && !(f.webkitRelativePath || '').split('/').slice(0, -1).some((d) => ARCHIVE.test(d)));
+    const name = (all[0]?.webkitRelativePath || '').split('/')[0] || 'Thư mục đã chọn';
+    setPicked(cvs);
+    setPickedName(name);
+    onUpdateConfig({ ...config, source: 'local', localDir: name });
+    setMsg(cvs.length ? `Đã chọn thư mục "${name}": ${cvs.length} tệp CV (PDF, DOCX, TXT). Bấm "Nhập CV" để nạp.` : `Thư mục "${name}" không có tệp PDF, DOCX hoặc TXT.`);
   };
   const saveRoot = () => {
-    if (source === 'local') return saveLocal();
     const id = folderIdOf(link);
     if (!id) return setMsg('Đường dẫn chưa đúng. Dán đường dẫn thư mục Google Drive dạng https://drive.google.com/drive/folders/…');
-    onUpdateConfig({ ...config, rootId: id, folders: id === config.rootId ? config.folders : [] });
-    setEditing(false); setLink(''); setMsg('Đã lưu thư mục CV. Bấm "Nhập CV mới" để nhập.');
+    onUpdateConfig({ ...config, source: 'drive', rootId: id, folders: id === config.rootId ? config.folders : [] });
+    setEditing(false); setLink(''); setMsg('Đã lưu thư mục CV. Bấm "Nhập CV" để nhập.');
   };
+
+  const jobByName = (name: string) => jobs.find((j) => norm(name).includes(norm(j.title)) || norm(j.title).includes(norm(name)));
+
+  // Thư mục trên máy: thư mục con trùng tên JD thì gán JD đó, không thì để AI chọn
+  async function collectLocal(): Promise<ImportItem[]> {
+    const out: ImportItem[] = [];
+    for (const f of picked as (File & { webkitRelativePath?: string })[]) {
+      const dirs = (f.webkitRelativePath || f.name).split('/').slice(0, -1);
+      let jobId = '';
+      for (let i = dirs.length - 1; i >= 1 && !jobId; i--) jobId = jobByName(dirs[i])?.id || '';
+      const folderName = dirs[dirs.length - 1] || pickedName;
+      out.push({ key: await fileKey(f), title: f.name, folderId: '', folderName, jobId, read: () => extractText(f) });
+    }
+    return out;
+  }
 
   async function list(mcp: Any, query: string) {
     const out: Any[] = [];
@@ -132,7 +139,7 @@ export function DriveImportPanel({
     const walk = async (id: string, name: string, inherited: string, depth: number) => {
       const items = await list(mcp, `parentId = '${id}'`);
       const k = known.get(id);
-      const byName = jobs.find((j) => norm(name).includes(norm(j.title)) || norm(j.title).includes(norm(name)));
+      const byName = jobByName(name);
       const folder: DriveFolder = { id, name, jobId: k?.jobId ?? (byName?.id || inherited) };
       if (id !== root) seen.push(folder);
       for (const it of items) {
@@ -143,57 +150,72 @@ export function DriveImportPanel({
       }
     };
     await walk(root, config.rootName || 'Thư mục CV', '', 0);
-    return { files, seen };
+    const items: ImportItem[] = files.map(({ file, folder }) => ({
+      key: file.id, title: file.title, folderId: folder.id, folderName: folder.name, jobId: folder.jobId, url: file.viewUrl || '',
+      read: async () => String((await mcp.callTool(GD, 'read_file_content', { fileId: file.id })).payload?.fileContent || ''),
+    }));
+    return { items, seen };
   }
 
   async function run() {
-    const mcp = source === 'local' ? localSource(fsApi) : await caps.mcp;
-    if (!mcp) return setMsg('Trình xem này chưa hỗ trợ kết nối Google Drive. Hãy mở artifact trên claude.ai.');
-    if (!rootOf()) { setEditing(true); return setMsg(`Chưa chọn thư mục CV (${srcName}).`); }
     if (!jobs.length) return setMsg('Cần ít nhất một JD để chấm CV.');
+    let mcp: Any = null;
+    if (source === 'local') {
+      if (!picked.length) { pickRef.current?.click(); return setMsg('Chọn thư mục chứa CV trên máy tính.'); }
+    } else {
+      mcp = await caps.mcp;
+      if (!mcp) return setMsg('Trình xem này chưa hỗ trợ kết nối Google Drive. Hãy mở artifact trên claude.ai.');
+      if (!config.rootId) { setEditing(true); return setMsg('Chưa chọn thư mục CV trên Google Drive.'); }
+    }
     setRunning(true); stop.current = false; setProgress(null);
     let ok = 0, fail = 0, skip = 0;
+    const failed: string[] = [];
+    let merged = [...(config.folders || [])];
     try {
       setMsg(`Đang quét thư mục CV (${srcName})…`);
-      const { files, seen } = await collect(mcp);
-      // Ghi nhớ thư mục mới phát hiện (giữ JD đã gán)
-      const merged = [...(config.folders || [])];
-      seen.forEach((f) => { if (!merged.some((x) => x.id === f.id)) merged.push(f); });
+      let items: ImportItem[];
+      if (source === 'local') items = await collectLocal();
+      else {
+        const r = await collect(mcp);
+        items = r.items;
+        r.seen.forEach((f) => { if (!merged.some((x) => x.id === f.id)) merged.push(f); });
+      }
       const done = new Set(candidates.flatMap((c: Any) => [c.driveFileId, ...(c.altDriveFileIds || [])]).filter(Boolean));
-      const todo = files.filter((x) => !done.has(x.file.id));
+      const todo = items.filter((x) => !done.has(x.key));
       if (!todo.length) {
         onUpdateConfig({ ...config, folders: merged, lastSyncAt: new Date().toISOString() });
         setRunning(false);
         return setMsg(`Không có CV mới. Hệ thống đang có ${imported} CV từ ${srcName}.`);
       }
       setProgress({ done: 0, total: todo.length });
-      for (const { file: x, folder: f } of todo) {
+      for (const x of todo) {
         if (stop.current) break;
         setMsg(`Đang chấm ${x.title}`);
         try {
-          const r = await mcp.callTool(GD, 'read_file_content', { fileId: x.id });
-          const text = String(r.payload?.fileContent || '');
+          const text = String((await x.read()) || '');
           if (text.trim().length < 80) { skip++; continue; }
-          const job = jobs.find((j) => j.id === f.jobId) || (await pickJob(text, jobs));
-          if (!job) { fail++; continue; }
+          const job = jobs.find((j) => j.id === x.jobId) || (await pickJob(text, jobs));
+          if (!job) { failed.push(x.title); fail++; continue; }
           const a = await analyzeCv(text, job, { candidateNameHint: String(x.title).replace(/\.[a-z]+$/i, '') });
           onAddCandidate(makeCandidate(a, job, {
-            source: source === 'local' ? 'Thư mục trên máy' : 'Google Drive', resumeFileName: x.title,
-            notes: `Nhập từ ${srcName} (thư mục ${f.name}${f.jobId ? '' : ', JD do AI chọn'}) lúc ${new Date().toLocaleString('vi-VN')}`,
-            extra: { driveFileId: x.id, driveFolderId: f.id, driveUrl: x.viewUrl || '' },
+            source: source === 'local' ? 'Thư mục trên máy tính' : 'Google Drive', resumeFileName: x.title,
+            notes: `Nhập từ ${srcName} (thư mục ${x.folderName}${x.jobId ? '' : ', JD do AI chọn'}) lúc ${new Date().toLocaleString('vi-VN')}`,
+            extra: { driveFileId: x.key, driveFolderId: x.folderId, driveUrl: x.url || '' },
           }));
           ok++;
         } catch (e: Any) {
           if (AUTH_CODES.includes(e?.code) || e?.code === 'no_ai') throw e;
+          console.warn('Nhập CV lỗi', x.title, e);
+          failed.push(x.title);
           fail++;
         } finally {
           setProgress({ done: ok + fail + skip, total: todo.length });
         }
       }
       onUpdateConfig({ ...config, folders: merged, lastSyncAt: new Date().toISOString() });
-      setMsg(`${stop.current ? 'Đã dừng. ' : ''}Đã cập nhật ${ok} CV mới vào hệ thống${fail ? `, ${fail} CV lỗi` : ''}${skip ? `, ${skip} CV không trích được chữ (cần xem tay)` : ''}.`);
+      setMsg(`${stop.current ? 'Đã dừng. ' : ''}Đã cập nhật ${ok} CV mới vào hệ thống${fail ? `, ${fail} CV lỗi (${failed.slice(0, 3).join(', ')}${failed.length > 3 ? '…' : ''})` : ''}${skip ? `, ${skip} CV không trích được chữ (cần xem tay)` : ''}.`);
     } catch (e: Any) {
-      setMsg(MSG[e?.code] || 'Lỗi Google Drive: ' + (e?.code || e?.message || 'không rõ'));
+      setMsg(MSG[e?.code] || (source === 'drive' ? 'Lỗi Google Drive: ' : 'Lỗi khi nhập CV: ') + (e?.code || e?.message || 'không rõ'));
     }
     setRunning(false);
   }
@@ -202,45 +224,66 @@ export function DriveImportPanel({
 
   return (
     <div className="glass-panel rounded-[22px] p-4 sm:p-5">
+      <input
+        ref={pickRef}
+        type="file"
+        multiple
+        className="hidden"
+        aria-label="Chọn thư mục CV trên máy tính"
+        {...({ webkitdirectory: '', directory: '' } as Any)}
+        onChange={(e) => { onPick(e.target.files); e.target.value = ''; }}
+      />
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-10 h-10 rounded-[12px] bg-[#007AFF]/12 text-[#007AFF] dark:text-[#0A84FF] flex items-center justify-center shrink-0"><FolderInput className="w-5 h-5" /></div>
           <div className="min-w-0">
             <h3 className="text-sm font-bold text-[#1C1C1E] dark:text-white">Nhập CV từ {srcName}</h3>
             <p className="text-xs text-[#8E8E93] dark:text-[#98989D]">
-              {rootOf() ? `${imported} CV đã nhập${config.lastSyncAt ? ` · cập nhật lần cuối ${new Date(config.lastSyncAt).toLocaleString('vi-VN')}` : ''}` : 'Chưa chọn thư mục CV'}
-              {rootOf() && !running && (
+              {source === 'local'
+                ? (pickedName ? `Thư mục "${pickedName}" · ${picked.length} tệp CV` : 'Chưa chọn thư mục') + ` · ${imported} CV đã nhập`
+                : config.rootId ? `${imported} CV đã nhập${config.lastSyncAt ? ` · cập nhật lần cuối ${new Date(config.lastSyncAt).toLocaleString('vi-VN')}` : ''}` : 'Chưa chọn thư mục CV'}
+              {source === 'drive' && config.rootId && !running && (
                 <button type="button" onClick={() => setEditing(!editing)} className="ml-2 text-[#007AFF] dark:text-[#0A84FF] font-semibold cursor-pointer">{editing ? 'Đóng' : 'Đổi thư mục'}</button>
               )}
             </p>
           </div>
         </div>
-        <div className="flex gap-2 shrink-0">
+        <div className="flex flex-wrap gap-2 shrink-0">
           {running && (
             <button onClick={() => { stop.current = true; setMsg('Đang dừng sau CV hiện tại…'); }} className="h-9 px-3 rounded-full btn-fluent-glass text-xs font-semibold flex items-center gap-1.5 cursor-pointer"><Square className="w-3.5 h-3.5" />Dừng</button>
           )}
-          <button disabled={running} onClick={run} className="h-9 px-4 rounded-full btn-fluent-primary text-xs font-semibold flex items-center gap-1.5 disabled:opacity-60 cursor-pointer whitespace-nowrap">
-            <CloudDownload className="w-4 h-4" />{running ? 'Đang nhập…' : 'Nhập CV mới'}
+          {source === 'local' && !running && (
+            <button type="button" onClick={() => pickRef.current?.click()} className="h-9 px-4 rounded-full btn-fluent-glass text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap">
+              <FolderOpen className="w-4 h-4" />{pickedName ? 'Chọn thư mục khác' : 'Chọn thư mục CV'}
+            </button>
+          )}
+          <button disabled={running || (source === 'local' && !picked.length)} onClick={run} className="h-9 px-4 rounded-full btn-fluent-primary text-xs font-semibold flex items-center gap-1.5 disabled:opacity-60 cursor-pointer whitespace-nowrap">
+            <CloudDownload className="w-4 h-4" />{running ? 'Đang nhập…' : 'Nhập CV'}
           </button>
         </div>
       </div>
-      {editing && !running && fsApi && (
+      {!running && (
         <div className="mt-3 flex flex-wrap gap-2 text-xs" role="group" aria-label="Nguồn CV">
           {(['local', 'drive'] as const).map((k) => (
-            <button key={k} type="button" onClick={() => onUpdateConfig({ ...config, source: k })}
+            <button key={k} type="button" aria-pressed={source === k} onClick={() => { onUpdateConfig({ ...config, source: k }); setEditing(k === 'drive' && !config.rootId); setMsg(''); }}
               className={`px-3 py-1.5 rounded-full font-semibold cursor-pointer ${source === k ? 'btn-fluent-primary' : 'btn-fluent-glass'}`}>
-              {k === 'local' ? 'Thư mục trên máy' : 'Google Drive'}
+              {k === 'local' ? 'Thư mục trên máy tính' : 'Google Drive'}
             </button>
           ))}
         </div>
       )}
-      {editing && !running && (
+      {source === 'local' && (
+        <p className="mt-2 text-[11px] text-[#8E8E93] leading-relaxed">
+          Tệp CV chỉ được đọc trong trình duyệt của bạn, không tải lên Google Drive hay máy chủ. Nội dung CV được gửi cho AI Claude để chấm điểm và không được lưu lại; ứng dụng chỉ lưu kết quả chấm (họ tên, liên hệ, điểm, nhận xét, câu hỏi phỏng vấn). Mỗi lần mở ứng dụng cần chọn lại thư mục; CV đã nhập sẽ không bị nhập trùng.
+        </p>
+      )}
+      {source === 'drive' && editing && !running && (
         <div className="mt-3 flex flex-col sm:flex-row gap-2">
           <input
             value={link}
             onChange={(e) => setLink(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') saveRoot(); }}
-            placeholder={source === 'local' ? `Đường dẫn thư mục CV trên máy, ví dụ ~/Documents/CV${config.localDir ? ' (hiện tại: ' + config.localDir + ')' : ''}` : 'Dán đường dẫn thư mục Google Drive chứa CV'}
+            placeholder="Dán đường dẫn thư mục Google Drive chứa CV"
             aria-label="Đường dẫn thư mục chứa CV"
             className="flex-1 min-w-0 px-3.5 py-2 neumorphic-inset rounded-[12px] text-xs focus:outline-none placeholder:text-[#8E8E93]"
           />

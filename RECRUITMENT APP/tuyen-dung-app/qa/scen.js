@@ -30,7 +30,7 @@ await step('Tạo JD bằng AI',async()=>{await nav('Thư viện & Tạo JD');aw
 
 // 3. Tải CV lên và chấm
 await step('Tải CV',async()=>{await nav('Ứng viên & Phân tích CV');
- await p.locator('input[type=file]').first().setInputFiles(Q+'/cv-moi.txt');await p.waitForTimeout(800);
+ await p.locator('input[type=file]:not([webkitdirectory])').first().setInputFiles(Q+'/cv-moi.txt');await p.waitForTimeout(800);
  await p.getByText('Tiến Hành AI Đối Chiếu Phân Tích').click();await p.waitForTimeout(2500);
  const d=await db();const nc=Object.entries(d).filter(([k])=>k.startsWith('cands/')&&!d0[k]);
  ok('Tải CV: tạo 1 ứng viên',nc.length===1,nc.map(([k])=>k).join(';'));
@@ -60,13 +60,13 @@ await step('Email',async()=>{await nav('Hòm thư HR & Quét Email');const n0=Ob
 
 // 6. Google Drive
 await step('Drive',async()=>{await nav('Ứng viên & Phân tích CV');const n0=Object.keys(await db()).filter(k=>k.startsWith('cands/')).length;
- await p.getByLabel('Đường dẫn thư mục chứa CV').fill('https://drive.google.com/drive/folders/ROOTFOLDER1234');await p.getByRole('button',{name:'Lưu thư mục'}).click();await p.waitForTimeout(500);
- await p.getByRole('button',{name:'Nhập CV mới'}).click();await p.waitForTimeout(4000);
+ await p.getByRole('button',{name:'Google Drive',exact:true}).click();await p.waitForTimeout(300);await p.getByLabel('Đường dẫn thư mục chứa CV').fill('https://drive.google.com/drive/folders/ROOTFOLDER1234');await p.getByRole('button',{name:'Lưu thư mục'}).click();await p.waitForTimeout(500);
+ await p.getByRole('button',{name:'Nhập CV',exact:true}).click();await p.waitForTimeout(4000);
  const d=await db();const n1=Object.keys(d).filter(k=>k.startsWith('cands/')).length;const msg=await p.locator('main').innerText();
  ok('Drive: nhập 2 CV đọc được, bỏ 1 CV không trích được chữ',n1===n0+2,n0+' → '+n1+' · '+(msg.match(/Đã cập nhật[^\n]*/)||[''])[0]);
  const dc=Object.values(d).filter(v=>v.driveFileId);ok('Drive: ghi mã tệp để không nhập trùng',dc.length===2);
  const kt=Object.values(d).find(v=>v.driveFileId==='f-kt-1');ok('Drive: CV trong thư mục "Kế toán tổng hợp" gán đúng JD',kt?.jobId==='JD-1',kt?.jobId);
- await p.getByRole('button',{name:'Nhập CV mới'}).click();await p.waitForTimeout(2500);
+ await p.getByRole('button',{name:'Nhập CV',exact:true}).click();await p.waitForTimeout(2500);
  const n2=Object.keys(await db()).filter(k=>k.startsWith('cands/')).length;ok('Drive: bấm lại không nhập trùng',n2===n1,n1+' → '+n2);
 });
 
