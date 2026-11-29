@@ -70,19 +70,9 @@ HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement) {
   return origClick.call(this);
 };
 
-// 4. Biểu tượng riêng của ứng dụng máy tính
-function drawIcon() {
-  const c = document.createElement('canvas');
-  c.width = c.height = 256;
-  const g = c.getContext('2d')!;
-  const gr = g.createLinearGradient(0, 0, 256, 256);
-  gr.addColorStop(0, '#0A84FF'); gr.addColorStop(1, '#5856D6');
-  g.fillStyle = gr; g.beginPath(); (g as any).roundRect(8, 8, 240, 240, 56); g.fill();
-  g.fillStyle = '#fff';
-  g.beginPath(); g.arc(128, 98, 38, 0, Math.PI * 2); g.fill();
-  g.beginPath(); g.ellipse(128, 196, 70, 44, 0, Math.PI, 0); g.fill();
-  return c.toDataURL('image/png');
-}
+// 4. Biểu tượng riêng của ứng dụng máy tính (thanh tác vụ, Dock)
+import { LOGO_PNG } from './lib/logo';
+const drawIcon = () => LOGO_PNG;
 
 // 5. Khởi động: xác định nơi lưu dữ liệu, chưa có thì hỏi người dùng
 function Root() {

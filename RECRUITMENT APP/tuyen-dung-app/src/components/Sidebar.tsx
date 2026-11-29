@@ -1,3 +1,4 @@
+import { LOGO_PNG } from '../lib/logo';
 import React from 'react';
 import {
   LayoutDashboard,
@@ -129,9 +130,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       <div className="h-16 px-4 border-b border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between">
         <div className={`flex items-center gap-3 min-w-0 ${isCollapsed ? 'justify-center w-full' : ''}`}>
           {/* iOS App Icon Squircle */}
-          <div className="w-10 h-10 rounded-[13px] bg-gradient-to-b from-[#2E96FF] to-[#007AFF] flex items-center justify-center text-white shadow-[0_4px_12px_rgba(0,122,255,0.35),inset_0_1px_0_rgba(255,255,255,0.45)] shrink-0">
-            <Briefcase className="w-5 h-5" />
-          </div>
+          <img src={LOGO_PNG} alt="Logo ứng dụng" className="w-10 h-10 rounded-full shrink-0 shadow-[0_4px_12px_rgba(1,131,119,0.35)]" />
           {!isCollapsed && (
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">

@@ -1,3 +1,4 @@
+import { LOGO_PNG } from '../lib/logo';
 import React, { useEffect, useState } from 'react';
 import { FolderOpen, MonitorDown, Globe, HardDrive, ArrowLeft, AlertCircle } from 'lucide-react';
 import { Backend, CFG_FILE, browserBackend, folderBackend, writeLocalCfg } from '../lib/storage';
@@ -83,7 +84,7 @@ export function StorageSetup({
     <div className="min-h-[100dvh] w-full fluent-ambient-bg text-[#1C1C1E] dark:text-white flex items-start sm:items-center justify-center p-4 overflow-y-auto">
       <div className="w-full max-w-xl space-y-4 py-6">
         <div className="flex items-center gap-3">
-          <div className="w-12 h-12 rounded-[14px] bg-gradient-to-br from-[#007AFF] to-[#5856D6] text-white flex items-center justify-center shrink-0"><HardDrive className="w-6 h-6" /></div>
+          <img src={LOGO_PNG} alt="Logo ứng dụng" className="w-12 h-12 rounded-full shrink-0" />
           <div>
             <h1 className="text-xl font-bold tracking-tight">{current ? 'Đổi nơi lưu dữ liệu' : 'Chọn nơi lưu dữ liệu'}</h1>
             <p className="text-sm text-[#8E8E93]">Ứng dụng Tuyển dụng lưu mọi dữ liệu trên máy của bạn, không gửi lên máy chủ.</p>
