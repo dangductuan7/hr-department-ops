@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { extractText } from '../lib/extract';
 import { nextCandidateId } from '../lib/defaults';
+import { rememberCv } from '../lib/cvFiles';
+import { CvViewer } from '../components/CvViewer';
 import { getAdminSettingsRef } from '../lib/api';
 import {
   Users,
@@ -430,7 +432,10 @@ Người gửi: ${currentUser?.fullName || 'Người dùng'}${currentUser?.email
     }
   };
 
+  const [viewCvOf, setViewCvOf] = useState<Candidate | null>(null);
+
   const loadCvFileIntoWizard = async (file: File) => {
+    rememberCv(file);
     let fileText = '';
     try {
       fileText = await extractText(file);
@@ -1629,6 +1634,15 @@ Người gửi: ${currentUser?.fullName || 'Người dùng'}${currentUser?.email
                   )}
                 </div>
 
+                <button
+                  type="button"
+                  onClick={() => setViewCvOf(selectedCandidateDetail)}
+                  className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-white btn-fluent-primary px-3.5 py-1.5 rounded-full cursor-pointer"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>Xem CV chi tiết</span>
+                </button>
+
                 <div className="flex flex-wrap items-center gap-2.5 text-xs text-[#8E8E93] mt-1">
                   <span>{selectedCandidateDetail.email}</span>
                   <span aria-hidden="true">·</span>
@@ -2569,6 +2583,7 @@ Người gửi: ${currentUser?.fullName || 'Người dùng'}${currentUser?.email
           </button>
         </div>
       )}
+      {viewCvOf && <CvViewer candidate={viewCvOf} onClose={() => setViewCvOf(null)} />}
     </div>
   );
 };

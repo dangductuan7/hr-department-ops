@@ -3,6 +3,7 @@ import { FolderInput, FolderOpen, Square, CloudDownload } from 'lucide-react';
 import { caps } from '../lib/runtime';
 import { analyzeCv, extractCandidateBasics, parseJd } from '../lib/api';
 import { extractText } from '../lib/extract';
+import { rememberCv } from '../lib/cvFiles';
 import { Candidate, JobPosition } from '../types';
 
 // Khung nhập hàng loạt dùng chung cho CV (trang Ứng viên) và JD (Thư viện JD).
@@ -144,7 +145,9 @@ export function DriveImportPanel(props: Props) {
       const dirs = (f.webkitRelativePath || f.name).split('/').slice(0, -1);
       let jobId = '';
       for (let i = dirs.length - 1; i >= 1 && !jobId; i--) jobId = jobByName(dirs[i])?.id || '';
-      out.push({ key: await fileKey(f), title: f.name, folderId: '', folderName: dirs[dirs.length - 1] || pickedName, jobId, read: () => extractText(f) });
+      const key = await fileKey(f);
+      if (isCv) rememberCv(f, key);
+      out.push({ key, title: f.name, folderId: '', folderName: dirs[dirs.length - 1] || pickedName, jobId, read: () => extractText(f) });
     }
     return out;
   }
