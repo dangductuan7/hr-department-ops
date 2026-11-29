@@ -75,6 +75,14 @@ export const fromCandidate = (c: Any) => {
   return rest;
 };
 
+// Cấp mã JD theo quy tắc trong Cài đặt: tiền tố + số lớn nhất hiện có + 1
+export function nextJobId(jobs: Any[], rule: Any) {
+  const prefix = rule?.jobPrefix || 'JD-';
+  const start = Number(rule?.jobStartNumber) || 1;
+  const max = jobs.reduce((m, j) => (String(j.id).startsWith(prefix) ? Math.max(m, Number(String(j.id).slice(prefix.length)) || 0) : m), start - 1);
+  return `${prefix}${max + 1}`;
+}
+
 // Cấp mã ứng viên duy nhất: số lớn nhất hiện có + 1 (không trùng khi đã xóa hồ sơ)
 export function nextCandidateId(cands: Any[], rule: Any) {
   const prefix = rule?.candidatePrefix || 'UV-';

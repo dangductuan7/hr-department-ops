@@ -116,14 +116,11 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
   };
 
   // Test Connection
+  // Ứng dụng không kết nối API của trang việc làm: nút này mở trang kênh để người dùng tự kiểm tra, không tự đổi trạng thái
   const handleTestConnection = (channelId: string) => {
-    const updated = channels.map((c) => (c.id === channelId ? { ...c, status: 'Syncing' as const } : c));
-    onUpdateChannels(updated);
-
-    setTimeout(() => {
-      const final = channels.map((c) => (c.id === channelId ? { ...c, status: 'Connected' as const } : c));
-      onUpdateChannels(final);
-    }, 1200);
+    const ch = channels.find((c) => c.id === channelId);
+    if (ch?.webUrl && /^https:\/\//.test(ch.webUrl)) window.open(ch.webUrl, '_blank', 'noopener');
+    else alert('Kênh chưa có đường dẫn https:// để mở.');
   };
 
   // Execute 1-Click Publish
@@ -134,7 +131,7 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
     setTimeout(() => {
       onPublishJobToChannels(selectedJobId, selectedChannelIds, customPublishText);
       setIsPublishing(false);
-      setPublishFeedback(`Đã đăng tải thành công lên ${selectedChannelIds.length} kênh kết nối!`);
+      setPublishFeedback(`Đã ghi nhận đăng tin trên ${selectedChannelIds.length} kênh. Ứng dụng không tự đăng: hãy đăng tay trên từng trang.`);
       setTimeout(() => {
         setPublishFeedback(null);
         setIsPublishModalOpen(false);
@@ -148,7 +145,7 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h2 className="text-2xl font-bold text-[#1C1C1E] dark:text-white tracking-tight">
-            Kênh Tuyển Dụng & Đăng Tải Tự Động
+            Kênh Tuyển Dụng & Nhật Ký Đăng Tin
           </h2>
           <p className="text-xs text-[#8E8E93] mt-1">
             Lưu trữ thông tin xác thực và tự động đồng bộ bài đăng tin 1-click lên các cổng tuyển dụng.
@@ -176,7 +173,7 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
             className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white btn-fluent-primary rounded-full cursor-pointer"
           >
             <Send className="w-3.5 h-3.5" />
-            <span>Đăng Tin 1-Click</span>
+            <span>Ghi Nhận Đăng Tin</span>
           </button>
         </div>
       </div>
@@ -278,7 +275,7 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
                   className="text-xs font-medium text-[#3C3C43] dark:text-[#EBEBF5] hover:text-[#007AFF] dark:hover:text-[#0A84FF] flex items-center gap-1.5 cursor-pointer transition-colors"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
-                  <span>Kiểm tra kết nối</span>
+                  <span>Mở trang kênh</span>
                 </button>
 
                 <button
@@ -438,7 +435,7 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
                   <Send className="w-4 h-4" />
                 </div>
                 <h3 className="text-base font-bold text-[#1C1C1E] dark:text-white">
-                  Đăng Tải Đồng Loạt Lên Các Kênh
+                  Ghi Nhận Đăng Tin Trên Các Kênh
                 </h3>
               </div>
               <button
@@ -545,7 +542,7 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
                     ) : (
                       <>
                         <Send className="w-3.5 h-3.5" />
-                        <span>Bắt Đầu Đăng Tải</span>
+                        <span>Ghi Nhận Đã Đăng</span>
                       </>
                     )}
                   </button>

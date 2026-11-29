@@ -34,6 +34,7 @@ interface SidebarProps {
   unprocessedEmailsCount: number;
   totalCandidatesCount: number;
   openJobsCount: number;
+  channelsCount?: number;
   mailboxSettings: MailboxSettings;
   onQuickScan: () => void;
   isScanning: boolean;
@@ -50,6 +51,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   unprocessedEmailsCount,
   totalCandidatesCount,
   openJobsCount,
+  channelsCount = 0,
   mailboxSettings,
   onQuickScan,
   isScanning,
@@ -85,7 +87,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       id: 'channels' as TabType,
       label: 'Kênh đăng tin kết nối',
       icon: Share2,
-      badge: '5',
+      badge: channelsCount ? `${channelsCount}` : null,
       accent: 'from-[#30B0C7] to-[#00A3BF]',
     },
     {

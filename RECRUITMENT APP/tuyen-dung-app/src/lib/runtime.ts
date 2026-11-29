@@ -45,3 +45,37 @@ export async function saveFile(filename: string, data: Blob | string) {
     if (e?.code !== 'declined') toast('Không tải được tệp.');
   }
 }
+
+// Hộp xác nhận trong trang (confirm() của trình duyệt bị chặn trong artifact). Trả về true khi người dùng bấm "Đồng ý".
+export function askConfirm(message: string, okLabel = 'Xóa'): Promise<boolean> {
+  return new Promise((resolve) => {
+    const bg = document.createElement('div');
+    bg.setAttribute('role', 'dialog');
+    bg.setAttribute('aria-modal', 'true');
+    bg.setAttribute('style', 'position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;padding:16px');
+    const box = document.createElement('div');
+    box.setAttribute('style', 'max-width:420px;width:100%;background:#fff;color:#1C1C1E;border-radius:18px;padding:20px;font:14px/1.5 -apple-system,"Plus Jakarta Sans",sans-serif;box-shadow:0 12px 40px rgba(0,0,0,.2)');
+    const p = document.createElement('p');
+    p.textContent = message;
+    p.setAttribute('style', 'margin:0 0 16px');
+    const row = document.createElement('div');
+    row.setAttribute('style', 'display:flex;gap:8px;justify-content:flex-end');
+    const mk = (label: string, primary: boolean, val: boolean) => {
+      const b = document.createElement('button');
+      b.textContent = label;
+      b.setAttribute('style', `padding:8px 16px;border-radius:999px;border:0;font-weight:600;cursor:pointer;${primary ? 'background:#FF3B30;color:#fff' : 'background:#F2F2F7;color:#1C1C1E'}`);
+      b.onclick = () => { done(val); };
+      return b;
+    };
+    const cancel = mk('Hủy', false, false);
+    row.append(cancel, mk(okLabel, true, true));
+    box.append(p, row);
+    bg.append(box);
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(false); } };
+    function done(v: boolean) { window.removeEventListener('keydown', onKey, true); bg.remove(); resolve(v); }
+    bg.onclick = (e) => { if (e.target === bg) done(false); };
+    window.addEventListener('keydown', onKey, true);
+    document.body.appendChild(bg);
+    cancel.focus();
+  });
+}

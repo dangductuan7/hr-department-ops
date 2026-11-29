@@ -452,62 +452,7 @@ Người gửi: ${currentUser?.fullName || 'Người dùng'}${currentUser?.email
   };
 
   // 3.4 - Step 1: Quick Load Sample CV
-  const handleSelectDemoCv = (demoType: 'senior_fe' | 'golang_be' | 'uiux' | 'pm') => {
-    let sampleText = '';
-    let demoFileName = '';
-    let matchedJobId = jobs[0]?.id || '';
 
-    if (demoType === 'senior_fe') {
-      const j = jobs.find((item) => item.title.includes('Frontend')) || jobs[0];
-      matchedJobId = j.id;
-      demoFileName = 'CV_PhamHoangNam_Senior_React.pdf';
-      sampleText = `HỌ VÀ TÊN: PHẠM HOÀNG NAM
-Email: nam.phamhoang@techmail.vn | SĐT: 0918 333 444
-Kinh nghiệm: 5 năm Senior Frontend Developer
-Kỹ năng: React 19, TypeScript, Tailwind CSS, Next.js, Redux Toolkit, Web Performance, Micro-frontend, CI/CD.
-Học vấn: Đại học Bách Khoa Hà Nội - Công nghệ thông tin (Loại Giỏi).
-Kinh nghiệm thực chiến: Từng dẫn dắt đội ngũ 6 kỹ sư frontend tối ưu hệ thống thanh toán với Core Web Vitals đạt 95+.`;
-    } else if (demoType === 'golang_be') {
-      const j = jobs.find((item) => item.title.includes('Backend')) || jobs[1] || jobs[0];
-      matchedJobId = j.id;
-      demoFileName = 'Resume_VuDinhTung_Golang_Microservices.pdf';
-      sampleText = `HỌ VÀ TÊN: VŨ ĐÌNH TÙNG
-Email: tung.vudinh.dev@gmail.com | Phone: 0987 112 233
-Kinh nghiệm: 3.5 năm Backend Golang & Node.js
-Kỹ năng: Golang, PostgreSQL, Redis, Docker, Kubernetes, gRPC, Kafka, Event-driven architecture.
-Học vấn: Học viện Công nghệ Bưu chính Viễn thông.
-Thành tích: Thiết kế kiến trúc chịu tải 10.000 QPS, giảm thời gian xử lý đơn hàng xuống dưới 50ms.`;
-    } else if (demoType === 'uiux') {
-      const j = jobs.find((item) => item.title.includes('Designer')) || jobs[3] || jobs[0];
-      matchedJobId = j.id;
-      demoFileName = 'Portfolio_NguyenBaoNgoc_ProductDesigner.pdf';
-      sampleText = `HỌ VÀ TÊN: NGUYỄN BẢO NGỌC
-Email: ngoc.baongoc.design@gmail.com | Portfolio: behance.net/baongoc
-Kinh nghiệm: 3 năm UI/UX Product Designer
-Kỹ năng: Figma, Design Tokens, User Flow, Wireframing, Usability Testing, WCAG 2.1 Accessibility, Design System.
-Học vấn: Đại học Mỹ thuật Công nghiệp Hà Nội.
-Thành tựu: Xây dựng thư viện Design System với 80+ components chuẩn Figma Variables.`;
-    } else {
-      const j = jobs.find((item) => item.title.includes('Product Manager')) || jobs[2] || jobs[0];
-      matchedJobId = j.id;
-      demoFileName = 'CV_DangQuangHuy_Senior_PM.pdf';
-      sampleText = `HỌ VÀ TÊN: ĐẶNG QUANG HUY
-Email: quanghuy.dang@saaspm.com | SĐT: 0903 555 666
-Kinh nghiệm: 5 năm B2B SaaS Product Manager
-Kỹ năng: Product Roadmap, PRD, Data Analytics (SQL/Amplitude), Scrum/Agile, Customer Discovery, OKR.
-Học vấn: Đại học Kinh tế Quốc dân (Khoa Quản trị Kinh doanh).
-Thành tích: Đưa sản phẩm tăng trưởng ARR từ $200K lên $1.2M trong vòng 18 tháng.`;
-    }
-
-    setPendingCv({
-      name: demoFileName,
-      text: sampleText,
-      size: '142 KB',
-    });
-    setSelectedJdId(matchedJobId);
-    // Move to Step 2
-    setUploadStep(2);
-  };
 
   // 3.4 - Step 3: Trigger AI Analysis
   const handleStartAiAnalysis = async () => {
@@ -2380,7 +2325,7 @@ Thành tích: Đưa sản phẩm tăng trưởng ARR từ $200K lên $1.2M trong
                                   onClick={() => onUpdateCandidateStage(cand.id, 'Phỏng vấn')}
                                   className="px-2.5 py-1 text-[11px] font-semibold text-[#007AFF] dark:text-[#0A84FF] bg-[#007AFF]/10 hover:bg-[#007AFF]/20 rounded-full cursor-pointer transition-colors"
                                 >
-                                  Mời Phỏng Vấn
+                                  Chuyển sang Phỏng vấn
                                 </button>
                               )}
                               {cand.stage !== 'Đề nghị việc' && (
@@ -2389,7 +2334,7 @@ Thành tích: Đưa sản phẩm tăng trưởng ARR từ $200K lên $1.2M trong
                                   onClick={() => onUpdateCandidateStage(cand.id, 'Đề nghị việc')}
                                   className="px-2.5 py-1 text-[11px] font-semibold text-[#248A3D] dark:text-[#30D158] bg-[#34C759]/12 hover:bg-[#34C759]/22 rounded-full cursor-pointer transition-colors"
                                 >
-                                  Gửi Offer
+                                  Chuyển sang Đề nghị việc
                                 </button>
                               )}
                             </div>

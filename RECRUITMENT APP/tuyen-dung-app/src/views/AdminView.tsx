@@ -77,6 +77,7 @@ import {
 } from '../types';
 import { initialRoleDefinitions } from '../data/initialData';
 import { UserProfileCfg } from '../lib/defaults';
+import { askConfirm } from '../lib/runtime';
 import { ProfileStoragePanel } from '../components/ProfileStoragePanel';
 
 interface AdminViewProps {
@@ -1338,7 +1339,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
     triggerNotice(`Đã chuyển đơn vị [${orgNodeToAdjust.name}] sang cấp trên mới!`);
   };
 
-  const handleDeleteOrgNode = (nodeId: string) => {
+  const handleDeleteOrgNode = async (nodeId: string) => {
     const node = orgNodes.find((n) => n.id === nodeId);
     if (!node) return;
 
@@ -1348,7 +1349,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
       return;
     }
 
-    if (!window.confirm(`Bạn có chắc chắn muốn xóa đơn vị [${node.name}] khỏi sơ đồ tổ chức không?`)) {
+    if (!(await askConfirm(`Xóa đơn vị [${node.name}] khỏi sơ đồ tổ chức?`))) {
       return;
     }
 
@@ -1419,7 +1420,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
     triggerNotice(`Đã cập nhật cấu hình benchmark [${editProfileTitle.trim()}] thành công!`);
   };
 
-  const handleDeleteBenchmarkProfile = (profileId: string) => {
+  const handleDeleteBenchmarkProfile = async (profileId: string) => {
     const target = benchmarkProfiles.find((p) => p.id === profileId);
     if (!target) return;
     if (benchmarkProfiles.length <= 1) {
@@ -1430,7 +1431,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
       alert('Không thể xóa cấu hình đang được thiết lập là Mặc định hệ thống! Hãy chọn cấu hình khác làm mặc định trước.');
       return;
     }
-    if (!window.confirm(`Bạn có chắc chắn muốn xóa cấu hình benchmark [${target.title}] không?`)) {
+    if (!(await askConfirm(`Xóa cấu hình benchmark [${target.title}]?`))) {
       return;
     }
 
@@ -1515,7 +1516,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
   // Open modal for manual creation
   const handleOpenAddContact = () => {
     setEditingContactId(null);
-    setCNamePrefix('Anh');
+    setCNamePrefix('');
     setCFamilyName('');
     setCAdditionalName('');
     setCGivenName('');
@@ -1659,10 +1660,10 @@ export const AdminView: React.FC<AdminViewProps> = ({
   };
 
   // Delete contact
-  const handleDeleteContact = (contactId: string) => {
+  const handleDeleteContact = async (contactId: string) => {
     const target = contactsList.find((c) => c.id === contactId);
     if (!target) return;
-    if (!confirm(`Bạn có chắc muốn xóa người liên hệ [${target.name}] khỏi danh bạ không?`)) return;
+    if (!(await askConfirm(`Xóa người liên hệ [${target.name}] khỏi danh bạ?`))) return;
 
     const updated = contactsList.filter((c) => c.id !== contactId);
     setContactsList(updated);

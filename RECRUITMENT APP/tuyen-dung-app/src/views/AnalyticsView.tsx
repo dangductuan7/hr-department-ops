@@ -93,7 +93,9 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ jobs, candidates, 
     if (timeRange === 'quarter') return new Date(d.getFullYear(), Math.floor(d.getMonth() / 3) * 3, 1).getTime();
     return new Date(d.getFullYear(), 0, 1).getTime();
   })();
-  const prevStart = rangeStart - (now - rangeStart);
+  // Kỳ trước: cùng số ngày, liền trước kỳ đang xem
+  const spanDays = Math.round((today0 - rangeStart) / DAY) + 1;
+  const prevStart = rangeStart - spanDays * DAY;
   const inDept = (c: Candidate) => selectedDeptFilter === 'all' || jobs.find((job) => job.id === c.jobId)?.department === selectedDeptFilter;
   const deptCandidates = candidates.filter(inDept);
   const noDate = deptCandidates.filter((c) => parseDay(c.appliedDate) === null).length;

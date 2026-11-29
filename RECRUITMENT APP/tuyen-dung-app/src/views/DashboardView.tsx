@@ -105,10 +105,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
           </div>
           <div className="mt-3 flex items-baseline gap-2">
-            <span className="text-3xl font-bold text-[#1C1C1E] dark:text-white tabular-nums">{jobs.length}</span>
-            <span className="text-xs text-[#8E8E93]">vị trí cần tuyển</span>
+            <span className="text-3xl font-bold text-[#1C1C1E] dark:text-white tabular-nums">{jobs.filter((j) => j.status === 'Open').length}</span>
+            <span className="text-xs text-[#8E8E93]">vị trí đang tuyển</span>
           </div>
-          <p className="mt-2 text-xs text-[#8E8E93]">Tiếp nhận hồ sơ trên 5 kênh</p>
+          <p className="mt-2 text-xs text-[#8E8E93]">Trên tổng {jobs.length} JD · hồ sơ đến từ {new Set(candidates.map((c) => c.source).filter(Boolean)).size} nguồn</p>
         </div>
 
         <div className="neumorphic-card neumorphic-card-hover p-5">

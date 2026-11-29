@@ -121,7 +121,7 @@ export const MailboxView: React.FC<MailboxViewProps> = ({
       emailAddress,
       mailServer,
       accountId,
-      passwordMasked: password,
+      passwordMasked: '', // Không lưu mật khẩu vào cơ sở dữ liệu
       autoCheckIntervalMinutes: Number(intervalMin),
     });
     setSaveSuccess(true);
@@ -377,18 +377,7 @@ export const MailboxView: React.FC<MailboxViewProps> = ({
               </div>
             </div>
 
-            <div>
-              <label className="block font-semibold text-[#3C3C43] dark:text-[#EBEBF5] mb-1">Mật Khẩu / App Password</label>
-              <div className="relative">
-                <Lock className="w-3.5 h-3.5 text-[#8E8E93] absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full pl-9 pr-3 py-2 neumorphic-inset rounded-[14px] text-xs font-mono text-[#1C1C1E] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#007AFF]/35"
-                />
-              </div>
-            </div>
+            <p className="text-[11px] text-[#8E8E93] leading-relaxed">Ứng dụng chưa kết nối trực tiếp máy chủ thư nên không lưu mật khẩu. Thông tin hòm thư ở đây chỉ dùng để hiển thị và ký tên email.</p>
 
             <div>
               <label className="block font-semibold text-[#3C3C43] dark:text-[#EBEBF5] mb-1">Chu Kỳ Quét Tự Động</label>
@@ -888,7 +877,7 @@ export const MailboxView: React.FC<MailboxViewProps> = ({
                   className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold btn-fluent-primary rounded-full transition-all cursor-pointer disabled:opacity-50"
                 >
                   <Send className={`w-3.5 h-3.5 ${isSendingReply ? 'animate-spin' : ''}`} />
-                  <span>{isSendingReply ? 'Đang Gửi Thư...' : 'Gửi Email Cho Ứng Viên'}</span>
+                  <span>{isSendingReply ? 'Đang lưu...' : 'Lưu phản hồi (gửi tay từ hòm thư)'}</span>
                 </button>
               </div>
             </div>

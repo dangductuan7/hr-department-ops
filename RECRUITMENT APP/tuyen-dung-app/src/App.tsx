@@ -252,6 +252,7 @@ export default function App({ storageLabel, storageKind, onChangeStorage }: { st
         unprocessedEmailsCount={unprocessedEmailsCount}
         totalCandidatesCount={candidates.length}
         openJobsCount={jobs.length}
+        channelsCount={channels.length}
         mailboxSettings={mailboxSettings}
         onQuickScan={handleBatchScanEmails}
         isScanning={isScanning}

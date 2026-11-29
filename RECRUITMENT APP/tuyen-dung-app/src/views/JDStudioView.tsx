@@ -1,4 +1,6 @@
 import { extractText } from '../lib/extract';
+import { nextJobId } from '../lib/defaults';
+import { getAdminSettingsRef } from '../lib/api';
 import React, { useState } from 'react';
 import {
   Search,
@@ -105,7 +107,7 @@ export const JDStudioView: React.FC<JDStudioViewProps> = ({
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Không thể tạo JD');
       const newJob: JobPosition = {
-        id: `JOB-2026-${Date.now().toString(36).toUpperCase()}`,
+        id: nextJobId(jobs, getAdminSettingsRef()?.idRule),
         title: data.title || formTitle,
         department: data.department || formDepartment,
         level: formLevel,
@@ -116,12 +118,7 @@ export const JDStudioView: React.FC<JDStudioViewProps> = ({
         requirements: data.requirements || [],
         niceToHave: data.niceToHave || [],
         benefits: data.benefits || [],
-        benchmarkCriteria: data.benchmarkCriteria || {
-          technicalSkills: [formTitle],
-          minExperienceYears: formLevel === 'Senior' ? 4 : formLevel === 'Junior' ? 1 : 2,
-          educationLevel: 'Đại học chuyên ngành liên quan',
-          culturalFitTraits: ['Chủ động', 'Giao tiếp tốt'],
-        },
+        benchmarkCriteria: data.benchmarkCriteria || { technicalSkills: [], minExperienceYears: 0, educationLevel: '', culturalFitTraits: [] },
         status: 'Open',
         createdAt: new Date().toISOString().split('T')[0],
         totalApplicants: 0,
@@ -160,30 +157,25 @@ export const JDStudioView: React.FC<JDStudioViewProps> = ({
       const data = await response.json();
 
       const newJob: JobPosition = {
-        id: `JOB-2026-${Date.now().toString(36).toUpperCase()}`,
+        id: nextJobId(jobs, getAdminSettingsRef()?.idRule),
         title: data.title || 'Vị Trí Mới',
-        department: data.department || 'Khối Kỹ thuật & Sản phẩm',
+        department: data.department || '',
         level: data.level || 'Middle',
         salaryRange: data.salaryRange || 'Thỏa thuận',
-        location: data.location || 'Hà Nội / Hybrid',
+        location: data.location || '',
         summary: data.summary || '',
         responsibilities: data.responsibilities || [],
         requirements: data.requirements || [],
         niceToHave: data.niceToHave || [],
         benefits: data.benefits || [],
-        benchmarkCriteria: data.benchmarkCriteria || {
-          technicalSkills: [data.title || 'Chuyên môn'],
-          minExperienceYears: 3,
-          educationLevel: 'Đại học chuyên ngành liên quan',
-          culturalFitTraits: ['Chủ động', 'Giao tiếp tốt'],
-        },
+        benchmarkCriteria: data.benchmarkCriteria || { technicalSkills: [], minExperienceYears: 0, educationLevel: '', culturalFitTraits: [] },
         status: 'Open',
         createdAt: new Date().toISOString().split('T')[0],
         totalApplicants: 0,
       };
 
       setParsedJD(newJob);
-      setUploadJDFeedback('AI đã phân tích và điền tự động các trường thông tin chuẩn xác theo mẫu JD!');
+      setUploadJDFeedback('AI đã bóc tách JD. Hãy rà lại các trường trước khi lưu; trường để trống là JD gốc không có thông tin.');
     } catch (err: any) {
       console.error(err);
       setUploadJDFeedback('Lỗi khi phân tích JD. Vui lòng kiểm tra lại nội dung.');
@@ -202,85 +194,7 @@ export const JDStudioView: React.FC<JDStudioViewProps> = ({
   };
 
   // Sample Existing JDs for Quick Demo
-  const handleLoadSampleJD = (type: 'devops' | 'data_analyst' | 'hr_manager') => {
-    let sampleRaw = '';
-    let name = '';
-    if (type === 'devops') {
-      name = 'JD_Lead_DevOps_Cloud.docx';
-      sampleRaw = `TUYỂN DỤNG: LEAD DEVOPS & CLOUD ARCHITECT (HÀ NỘI / HYBRID)
-Mức lương: 45.000.000 - 70.000.000 VNĐ
 
-Mô tả vai trò:
-Chịu trách nhiệm kiến trúc toàn bộ hạ tầng đám mây (GCP/AWS), thiết lập pipeline CI/CD tự động và bảo mật hệ thống Kubernetes cho toàn công ty.
-
-Trách nhiệm chính:
-- Thiết kế, triển khai và bảo trì kiến trúc Cloud phân tán, chịu tải 50.000 request/giây.
-- Xây dựng hệ thống CI/CD chuẩn mực với GitHub Actions, ArgoCD, Terraform.
-- Giám sát độ tin cậy hệ thống 24/7 bằng Prometheus, Grafana, ELK stack.
-- Đào tạo và nâng cao nhận thức bảo mật DevSecOps cho toàn bộ đội ngũ lập trình.
-
-Yêu cầu ứng viên:
-- Tối thiểu 5+ năm kinh nghiệm làm việc trong lĩnh vực DevOps/Cloud/SysAdmin.
-- Thành thạo Docker, Kubernetes (K8s cluster management) và hạ tầng IaC (Terraform).
-- Hiểu biết sâu sắc về Networking, bảo mật TLS/SSL, WAF và kiến trúc Zero Trust.
-- Tư duy logic, khả năng ứng biến sự cố nhanh và kỹ năng lãnh đạo đội ngũ.
-
-Quyền lợi:
-- Thu nhập lên tới 70M + Thưởng hiệu suất năm + Gói ESOP cổ phần ưu đãi.
-- Bảo hiểm sức khỏe VIP toàn diện PVI Care cho cả gia đình.
-- Được cấp ngân sách thi chứng chỉ CKA/AWS/GCP chuyên nghiệp hàng năm.`;
-    } else if (type === 'data_analyst') {
-      name = 'JD_Senior_Data_Analyst.pdf';
-      sampleRaw = `JOB DESCRIPTION: SENIOR DATA ANALYST (PRODUCT & GROWTH)
-Phòng ban: Khối Dữ liệu & Tăng trưởng
-Thu nhập: 30.000.000 - 48.000.000 VNĐ
-
-Tổng quan:
-Khai phá dữ liệu người dùng, phân tích hành vi và xây dựng các dashboard đo lường chỉ số tăng trưởng sản phẩm SaaS.
-
-Trách nhiệm:
-- Xây dựng các mô hình phân tích hành vi khách hàng (Cohort, Funnel, Churn rate, LTV).
-- Viết truy vấn SQL phức tạp và xây dựng ETL pipeline kết nối BigQuery/PostgreSQL.
-- Thiết kế các dashboard trực quan trên Tableau và Looker Studio cho ban giám đốc.
-- Phối hợp với Product Team làm A/B testing để tối ưu hóa tỷ lệ chuyển đổi.
-
-Yêu cầu:
-- Tối thiểu 3+ năm kinh nghiệm ở vị trí Data Analyst hoặc Business Intelligence.
-- Thành thạo SQL nâng cao, Python/R xử lý dữ liệu và công cụ BI (Tableau/Looker).
-- Tư duy sản phẩm nhạy bén, khả năng biến số liệu khô khan thành hành động cụ thể.
-
-Đãi ngộ:
-- Lương tháng 13+, thưởng quý theo KPI doanh nghiệp.
-- Môi trường làm việc mở, tự do nghiên cứu công nghệ mới.
-- Chế độ nghỉ phép 14 ngày/năm.`;
-    } else {
-      name = 'JD_HR_Talent_Acquisition_Lead.txt';
-      sampleRaw = `MÔ TẢ CÔNG VIỆC: TRƯỞNG PHÒNG TUYỂN DỤNG (TALENT ACQUISITION LEAD)
-Địa điểm: Hà Nội | Mức thu nhập: 35.000.000 - 50.000.000 VNĐ
-
-Tóm tắt:
-Dẫn dắt đội ngũ tuyển dụng 5 thành viên, tối ưu hóa quy trình tuyển dụng và xây dựng thương hiệu nhà tuyển dụng uy tín trong ngành công nghệ.
-
-Nhiệm vụ trọng tâm:
-- Lập kế hoạch tuyển dụng quý/năm đáp ứng nhu cầu mở rộng quy mô nhân sự công ty.
-- Quản lý và khai thác hiệu quả các kênh tuyển dụng, tối ưu chỉ số Time-to-Hire và Cost-per-Hire.
-- Phối hợp chặt chẽ với Hiring Managers để xây dựng tiêu chí benchmark đánh giá ứng viên.
-- Tổ chức các sự kiện hướng nghiệp, Job Fair và hợp tác với các trường đại học lớn.
-
-Yêu cầu:
-- Tối thiểu 4+ năm kinh nghiệm tuyển dụng trong ngành Tech/SaaS, có ít nhất 1 năm quản lý nhóm.
-- Kỹ năng đàm phán, thuyết phục và xây dựng mạng lưới quan hệ rộng trong cộng đồng nhân sự.
-- Khả năng phân tích số liệu tuyển dụng để cải tiến quy trình liên tục.
-
-Quyền lợi:
-- Thu nhập cạnh tranh, thưởng quý theo số lượng và chất lượng nhân sự tuyển được.
-- Đầy đủ bảo hiểm, du lịch nghỉ dưỡng cao cấp cùng ban lãnh đạo.`;
-    }
-
-    setUploadJDText(sampleRaw);
-    setUploadJDFileName(name);
-    handleParseUploadedJD(sampleRaw, name);
-  };
 
   const handleCopyJDContent = (job: JobPosition) => {
     const text = `VỊ TRÍ: ${job.title} (${job.level})
@@ -971,35 +885,7 @@ ${job.benefits.map((b, i) => `+ ${b}`).join('\n')}`;
                     />
                   </div>
 
-                  {/* Quick sample JD triggers */}
-                  <div className="p-3.5 neumorphic-inset rounded-[16px] space-y-2">
-                    <span className="font-semibold text-[#8E8E93] block text-[11px]">
-                      Thử nghiệm nhanh với các mẫu JD thực tế:
-                    </span>
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        onClick={() => handleLoadSampleJD('devops')}
-                        className="px-3 py-1.5 text-[11px] font-semibold text-[#1C1C1E] dark:text-white btn-fluent-glass rounded-full transition-colors cursor-pointer"
-                      >
-                        + Mẫu Lead DevOps Cloud
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleLoadSampleJD('data_analyst')}
-                        className="px-3 py-1.5 text-[11px] font-semibold text-[#1C1C1E] dark:text-white btn-fluent-glass rounded-full transition-colors cursor-pointer"
-                      >
-                        + Mẫu Senior Data Analyst
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleLoadSampleJD('hr_manager')}
-                        className="px-3 py-1.5 text-[11px] font-semibold text-[#1C1C1E] dark:text-white btn-fluent-glass rounded-full transition-colors cursor-pointer"
-                      >
-                        + Mẫu Talent Acquisition Lead
-                      </button>
-                    </div>
-                  </div>
+                  
 
                   <div className="pt-2">
                     <button

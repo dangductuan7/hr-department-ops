@@ -475,7 +475,7 @@ export const BannerStudioView: React.FC<BannerStudioViewProps> = ({
               className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white btn-fluent-primary rounded-full cursor-pointer"
             >
               <Send className="w-3.5 h-3.5" />
-              <span>{publishSuccess ? 'Đã phát hành thành công!' : `Đăng Lên ${channels.length} Kênh Kết Nối`}</span>
+              <span>{publishSuccess ? 'Đã ghi nhận (đăng tay trên từng kênh)' : `Ghi nhận đăng tin trên ${channels.length} kênh`}</span>
             </button>
           </div>
         </div>
