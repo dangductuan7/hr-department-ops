@@ -373,9 +373,10 @@ Người gửi: ${currentUser?.fullName || 'Người dùng'}${currentUser?.email
     const matchesStage = filterStage === 'all' || cand.stage === filterStage;
 
     let matchesScore = true;
-    if (filterScore === 'high') matchesScore = cand.benchmarkScore >= 4.5;
-    else if (filterScore === 'good') matchesScore = cand.benchmarkScore >= 4.0 && cand.benchmarkScore < 4.5;
-    else if (filterScore === 'medium') matchesScore = cand.benchmarkScore < 4.0;
+    if (filterScore === 'high') matchesScore = !cand.unscored && cand.benchmarkScore >= 4.5;
+    else if (filterScore === 'good') matchesScore = !cand.unscored && cand.benchmarkScore >= 4.0 && cand.benchmarkScore < 4.5;
+    else if (filterScore === 'medium') matchesScore = !cand.unscored && cand.benchmarkScore < 4.0;
+    else if (filterScore === 'unscored') matchesScore = !!cand.unscored;
 
     return matchesSearch && matchesJob && matchesStage && matchesScore;
   });
@@ -1387,6 +1388,7 @@ Người gửi: ${currentUser?.fullName || 'Người dùng'}${currentUser?.email
             <option value="high">≥ 4.5 sao (Xuất sắc)</option>
             <option value="good">4.0 - 4.4 sao (Tốt)</option>
             <option value="medium">&lt; 4.0 sao (Cân nhắc)</option>
+            <option value="unscored">Chưa đánh giá (chưa có JD)</option>
           </select>
 
           {/* Compare Button */}
@@ -1460,12 +1462,16 @@ Người gửi: ${currentUser?.fullName || 'Người dùng'}${currentUser?.email
                       {/* Benchmark Score (5 Stars) */}
                       <td className="py-3.5 px-4 whitespace-nowrap">
                         <div className="flex items-center gap-2">
+                          {cand.unscored ? (
+                            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[12px] font-semibold bg-[#8E8E93]/12 text-[#3C3C43] dark:text-[#EBEBF5]" title="Chưa có JD phù hợp để chấm">Chưa đánh giá</span>
+                          ) : (
                           <div
                             className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[12px] font-bold tabular-nums ${scoreColor}`}
                           >
                             <Star className="w-3.5 h-3.5 fill-current text-[#FF9500]" />
                             <span>{cand.benchmarkScore.toFixed(1)}/5.0</span>
                           </div>
+                          )}
 
                           <div className="hidden lg:flex items-center gap-0.5 text-[#FF9500]">
                             {[1, 2, 3, 4, 5].map((starIdx) => (
@@ -1650,7 +1656,7 @@ Người gửi: ${currentUser?.fullName || 'Người dùng'}${currentUser?.email
                   </span>
                   <div className="flex items-center justify-center sm:justify-start gap-3">
                     <span className="text-3xl font-extrabold font-mono tabular-nums text-white">
-                      {selectedCandidateDetail.benchmarkScore.toFixed(1)} / 5.0
+                      {selectedCandidateDetail.unscored ? 'Chưa đánh giá' : `${selectedCandidateDetail.benchmarkScore.toFixed(1)} / 5.0`}
                     </span>
                     <div className="flex items-center gap-1 text-[#FFD60A]">
                       {[1, 2, 3, 4, 5].map((star) => (
@@ -1672,7 +1678,9 @@ Người gửi: ${currentUser?.fullName || 'Người dùng'}${currentUser?.email
                     Đề Xuất Tuyển Dụng:
                   </span>
                   <span className="inline-block px-3.5 py-1.5 bg-white/20 backdrop-blur-md border border-white/25 text-white font-bold rounded-full text-xs tracking-wide">
-                    {selectedCandidateDetail.recommendation === 'Strong Hire'
+                    {selectedCandidateDetail.unscored
+                      ? 'CHƯA ĐÁNH GIÁ (CHƯA CÓ JD PHÙ HỢP)'
+                      : selectedCandidateDetail.recommendation === 'Strong Hire'
                       ? 'RẤT NÊN TUYỂN (STRONG HIRE)'
                       : selectedCandidateDetail.recommendation === 'Interview'
                       ? 'MỜI PHỎNG VẤN (INTERVIEW)'

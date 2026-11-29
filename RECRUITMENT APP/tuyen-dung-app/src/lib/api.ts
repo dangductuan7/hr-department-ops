@@ -169,6 +169,18 @@ export function installApiShim() {
   };
 }
 
+// Lấy thông tin cơ bản của ứng viên khi chưa có JD để chấm (không đánh giá, không cho điểm)
+export async function extractCandidateBasics(cvText: string) {
+  return ask(`Đọc CV dưới đây và trích thông tin có sẵn trong CV. KHÔNG đánh giá, KHÔNG cho điểm, KHÔNG suy đoán; thông tin không có thì để "".
+Trả về DUY NHẤT JSON {"candidateName":string,"candidateEmail":string,"candidatePhone":string,"summary":string (1-2 câu tóm tắt kinh nghiệm),"resumeTextSnippet":string (1 câu),"matchedSkills":string[] (kỹ năng nêu trong CV, tối đa 8)}
+CV: """${cvText.slice(0, 8000)}"""`, 'quick');
+}
+
+// Bóc tách JD (dùng cho nhập JD hàng loạt)
+export async function parseJd(rawText: string, fileName: string) {
+  return handlers['/api/jd/parse-upload']({ rawText, fileName });
+}
+
 // Gọi trực tiếp (dùng cho nhập CV hàng loạt)
 export async function analyzeCv(cvText: string, jobPosition: Any, hints: Any = {}) {
   return handlers['/api/cv/analyze-benchmark']({ cvText, jobPosition, ...hints });

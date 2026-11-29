@@ -205,7 +205,9 @@ export const MailboxView: React.FC<MailboxViewProps> = ({
     let detectedType: QuickReplyType = 'thank_you';
 
     if (cand) {
-      if (cand.benchmarkScore >= 3.8 || ['Strong Hire', 'Interview'].includes(cand.recommendation)) {
+      if (cand.unscored) {
+        detectedType = 'thank_you';
+      } else if (cand.benchmarkScore >= 3.8 || ['Strong Hire', 'Interview'].includes(cand.recommendation)) {
         detectedType = 'interview_invite';
       } else if (cand.benchmarkScore < 3.2 || cand.recommendation === 'Reject') {
         detectedType = 'rejection';
@@ -455,7 +457,7 @@ export const MailboxView: React.FC<MailboxViewProps> = ({
                             }`}
                           >
                             <Star className="w-3 h-3 fill-current text-[#FF9500]" />
-                            <span>{cand.benchmarkScore.toFixed(1)} ⭐ · {cand.recommendation}</span>
+                            <span>{cand.unscored ? "Chưa đánh giá" : `${cand.benchmarkScore.toFixed(1)} ⭐ · ${cand.recommendation}`}</span>
                           </span>
                         )}
 

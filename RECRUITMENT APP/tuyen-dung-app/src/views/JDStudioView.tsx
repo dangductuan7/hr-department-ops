@@ -30,6 +30,7 @@ interface JDStudioViewProps {
   onSelectJobForBanner: (job: JobPosition) => void;
   onNavigate: (tab: TabType) => void;
   onFilterCandidatesByJob: (jobId: string) => void;
+  importSlot?: React.ReactNode;
 }
 
 export const JDStudioView: React.FC<JDStudioViewProps> = ({
@@ -38,6 +39,7 @@ export const JDStudioView: React.FC<JDStudioViewProps> = ({
   onSelectJobForBanner,
   onNavigate,
   onFilterCandidatesByJob,
+  importSlot,
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedDept, setSelectedDept] = useState<string>('all');
@@ -256,6 +258,8 @@ ${job.benefits.map((b, i) => `+ ${b}`).join('\n')}`;
           </button>
         </div>
       </div>
+
+      {importSlot}
 
       {/* Filter and Search Bar */}
       <div className="glass-panel p-4 rounded-[22px] flex flex-col md:flex-row items-center gap-3">

@@ -1,0 +1,15 @@
+const {chromium}=require('playwright');const Q=__dirname;const R=[];const ok=(n,c,d='')=>R.push(`${c?'ĐẠT ':'LỖI '} | ${n}${d?' | '+d:''}`);
+(async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1440,height:1000}});const errs=[];p.on('pageerror',e=>errs.push(e.message));
+await p.addInitScript({path:Q+'/seed.js'});await p.addInitScript({path:Q+'/mock.js'});
+await p.goto('http://localhost:8766/index.html');
+await p.evaluate(()=>{const s=JSON.parse(JSON.stringify(window.__SEED));for(const k of Object.keys(s))if(!k.startsWith('chans/'))delete s[k];sessionStorage.setItem('__db',JSON.stringify(s))});await p.reload();await p.waitForTimeout(1500);
+await p.locator('aside').getByText('Ứng viên & Phân tích CV',{exact:true}).click();await p.waitForTimeout(400);
+await p.locator('input[aria-label="Chọn thư mục CV trên máy tính"]').setInputFiles(Q+'/CVs');await p.waitForTimeout(400);
+ok('Chưa có JD nào: nút "Nhập CV" vẫn bấm được',await p.getByRole('button',{name:'Nhập CV',exact:true}).isEnabled());
+await p.getByRole('button',{name:'Nhập CV',exact:true}).click();await p.waitForTimeout(3500);
+const d=await p.evaluate(()=>window.__db);const c=Object.values(d).filter((v,i)=>v.resumeFileName);
+ok('Chưa có JD nào: cả 3 CV đọc được đều vào danh sách "Chưa đánh giá"',c.length===3&&c.every(v=>v.unscored),(await p.locator('main').innerText()).match(/Kết quả:[^\n]*/)?.[0]);
+await p.locator('aside').getByText('Báo cáo & Phân tích',{exact:true}).click();await p.waitForTimeout(800);
+const t=(await p.locator('main').innerText()).replace(/\s+/g,' ');const i=t.indexOf('Điểm đánh giá trung bình');
+ok('Báo cáo: điểm TB không tính CV chưa đánh giá (hiện —)',/Điểm đánh giá trung bình — /.test(t.slice(i,i+60)),t.slice(i,i+140));
+ok('Không lỗi trang',errs.length===0,errs.join('|'));console.log(R.join('\n'));await b.close()})();

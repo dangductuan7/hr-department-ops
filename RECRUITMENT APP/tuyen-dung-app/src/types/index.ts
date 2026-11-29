@@ -25,7 +25,8 @@ export interface Candidate {
   gapsOrRisks: string[];
   interviewQuestions: string[];
   stage: CandidateStage;
-  recommendation: 'Strong Hire' | 'Interview' | 'Consider' | 'Reject';
+  recommendation: 'Strong Hire' | 'Interview' | 'Consider' | 'Reject' | 'Chưa đánh giá';
+  unscored?: boolean; // Chưa đánh giá: chưa có JD phù hợp khi nhập
   summary: string;
   notes: string;
   // Bổ sung: điểm theo chiều, nguồn Google Drive
@@ -47,6 +48,7 @@ export interface BenchmarkCriteria {
 }
 
 export interface JobPosition {
+  sourceKey?: string; // Mã tệp JD đã nhập (chống nhập trùng)
   id: string;
   title: string;
   department: string;

@@ -16,7 +16,8 @@ const AI = (p)=>{
  if(p.includes('Đối chiếu CV với JD')) return {candidateName:'Nguyễn Văn Mới',candidateEmail:'moi@vidu.vn',candidatePhone:'0911111111',candidateExperienceYears:3,educationLevel:'Đại học',dimensionScores:[{id:'dim_1',score:4,evidence:'e'},{id:'dim_2',score:5,evidence:'e'},{id:'dim_3',score:3,evidence:'e'},{id:'dim_4',score:4,evidence:'e'},{id:'dim_5',score:4,evidence:'e'}],matchedSkills:['Excel'],missingSkills:['SAP'],strengths:['a','b'],gapsOrRisks:['c','d'],interviewQuestions:Array.from({length:10},(_, i)=>`${i+1}. [Nhóm] Câu ${i+1}`),summary:'Tóm tắt',resumeTextSnippet:'3 năm kế toán'};
  if(p.includes('email phản hồi')) return {subject:'Thư mời phỏng vấn',body:'Kính gửi anh/chị',suggestedTone:'Lịch sự',actionRecommended:'Mời phỏng vấn',replyType:'interview'};
  if(p.includes('phân tích dữ liệu tuyển dụng')) return {summaryHeadline:'Nhận định AI',executiveAnalysis:'Phân tích',funnelHealth:{status:'Tốt',bottleneck:'x',conversionRate:'40%'},channelEffectiveness:[],strategicRecommendations:['a'],forecast:'f'};
- if(p.includes('Chọn MỘT vị trí')) return {jobId:'JD-1'};
+ if(p.includes('Chọn MỘT vị trí')) return {jobId:(p.includes('Đầu Bếp')&&!window.__pickAll)?'':'JD-1'};
+ if(p.includes('KHÔNG đánh giá, KHÔNG cho điểm')) return {candidateName:'Nguyễn Đầu Bếp',candidateEmail:'',candidatePhone:'',summary:'6 năm đầu bếp',resumeTextSnippet:'Đầu bếp',matchedSkills:['Nấu ăn']};
  return {};
 };
 const sample = async()=>({text:'ok'}); sample.json = async(p)=>AI(p); sample.limits=async()=>({images:true});

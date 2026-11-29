@@ -7,11 +7,11 @@ await p.locator('aside').getByText('Ứng viên & Phân tích CV',{exact:true}).
 ok('Mặc định nguồn "Thư mục trên máy tính"',await p.getByText('Nhập CV từ thư mục trên máy tính').isVisible());
 ok('Nút "Nhập CV" khóa khi chưa chọn thư mục',await p.getByRole('button',{name:'Nhập CV',exact:true}).isDisabled());
 await p.locator('input[aria-label="Chọn thư mục CV trên máy tính"]').setInputFiles(Q+'/CVs');await p.waitForTimeout(500);
-const t=await p.locator('main').innerText();ok('Chọn thư mục: đếm 3 tệp CV (bỏ ảnh, bỏ thư mục archive)',t.includes('3 tệp CV'),(t.match(/Đã chọn thư mục[^\n]*/)||[''])[0]);
+const t=await p.locator('main').innerText();ok('Chọn thư mục: đếm 4 tệp CV (bỏ ảnh, bỏ thư mục archive)',t.includes('4 tệp CV'),(t.match(/Đã chọn thư mục[^\n]*/)||[''])[0]);
 const net0=(await p.evaluate(()=>window.__net)).length;const d0=await p.evaluate(()=>window.__db);
 await p.getByRole('button',{name:'Nhập CV',exact:true}).click();await p.waitForTimeout(3500);
 const d1=await p.evaluate(()=>window.__db);const nc=Object.entries(d1).filter(([k])=>k.startsWith('cands/')&&!d0[k]);
-ok('Nhập CV: nạp 2 CV, bỏ 1 CV không trích được chữ',nc.length===2,(await p.locator('main').innerText()).match(/Đã cập nhật[^\n]*/)?.[0]);
+ok('Nhập CV: 2 CV chấm, 1 chưa đánh giá, bỏ 1 tệp không trích được chữ',nc.length===3,(await p.locator('main').innerText()).match(/Kết quả:[^\n]*/)?.[0]);
 const kt=nc.find(([k,v])=>v.resumeFileName==='cv-le-thi.txt');ok('CV trong thư mục con "Kế toán tổng hợp" gán đúng JD-1',kt&&kt[1].jobId==='JD-1',kt&&kt[1].jobId);
 const gc=nc.find(([k,v])=>v.resumeFileName==='cv-pham-van.txt');ok('CV ở thư mục gốc: AI chọn JD',gc&&!!gc[1].jobId,gc&&gc[1].jobId);
 ok('Nguồn ghi "Thư mục trên máy tính"',nc.every(([k,v])=>v.source==='Thư mục trên máy tính'));

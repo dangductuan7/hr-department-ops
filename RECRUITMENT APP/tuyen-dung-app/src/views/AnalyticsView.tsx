@@ -106,14 +106,16 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ jobs, candidates, 
   const prevCount = deptCandidates.filter((c) => { const t = parseDay(c.appliedDate); return t !== null && t >= prevStart && t < rangeStart; }).length;
 
   // Calculate Funnel Metrics
-  const isQual = (c: Candidate) => c.benchmarkScore >= minScore;
+  const isQual = (c: Candidate) => !c.unscored && c.benchmarkScore >= minScore;
+  const scoredList = filteredCandidates.filter((c) => !c.unscored);
+  const unscoredCount = filteredCandidates.length - scoredList.length;
   const totalApplied = filteredCandidates.length;
   const benchmarkQualified = filteredCandidates.filter(isQual).length;
   const interviewing = filteredCandidates.filter((c) => c.stage === 'Phỏng vấn' || c.stage === 'Đề nghị việc').length;
   const offered = filteredCandidates.filter((c) => c.stage === 'Đề nghị việc').length;
   const rejected = filteredCandidates.filter((c) => c.stage === 'Đã từ chối').length;
-  const avgScore = totalApplied > 0
-    ? (filteredCandidates.reduce((acc, c) => acc + c.benchmarkScore, 0) / totalApplied).toFixed(1)
+  const avgScore = scoredList.length > 0
+    ? (scoredList.reduce((acc, c) => acc + c.benchmarkScore, 0) / scoredList.length).toFixed(1)
     : '0';
   const growth = prevCount > 0 ? Math.round(((totalApplied - prevCount) / prevCount) * 100) : null;
   const pct = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 100) : 0);
@@ -635,10 +637,10 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ jobs, candidates, 
             </div>
           </div>
           <div className="mt-3 flex items-baseline gap-2">
-            <span className="text-3xl font-extrabold text-[#1C1C1E] dark:text-white tabular-nums tracking-tight">{totalApplied ? avgScore : '—'}</span>
+            <span className="text-3xl font-extrabold text-[#1C1C1E] dark:text-white tabular-nums tracking-tight">{scoredList.length ? avgScore : '—'}</span>
             <span className="text-xs text-[#8E8E93] font-medium">/ 5 điểm</span>
           </div>
-          <p className="mt-1 text-[11px] text-[#8E8E93]">Trung bình điểm chấm CV của {totalApplied} hồ sơ trong kỳ</p>
+          <p className="mt-1 text-[11px] text-[#8E8E93]">Trung bình điểm chấm CV của {scoredList.length} hồ sơ đã đánh giá trong kỳ{unscoredCount ? ` · ${unscoredCount} hồ sơ chưa đánh giá không tính` : ''}</p>
         </div>
 
         <div className="neumorphic-card neumorphic-card-hover p-5 rounded-[22px] transition-all">

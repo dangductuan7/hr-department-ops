@@ -14,7 +14,7 @@ import { initialMailboxSettings } from './data/initialData';
 import { useCollection, useDoc } from './lib/store';
 import { toast } from './lib/runtime';
 import { setAdminSettingsRef } from './lib/api';
-import { DEFAULT_ADMIN, DEFAULT_PROFILE, UserProfileCfg, toJob, toChannel, fromChannel, fromCandidate, nextCandidateId } from './lib/defaults';
+import { DEFAULT_ADMIN, DEFAULT_PROFILE, UserProfileCfg, toJob, toChannel, fromChannel, fromCandidate, nextCandidateId, nextJobId } from './lib/defaults';
 import { initialPermissions } from './data/initialData';
 import {
   AdminSettings,
@@ -81,6 +81,7 @@ export default function App({ storageLabel, storageKind, onChangeStorage }: { st
     { ...initialMailboxSettings, emailAddress: '', mailServer: '', accountId: '', passwordMasked: '', isConnected: false, lastCheckedAt: '', totalReceived: 0 }
   );
   const [driveCfg, setDriveCfg] = useDoc<DriveConfig>('settings/drive', { folders: [] });
+  const [jdImportCfg, setJdImportCfg] = useDoc<DriveConfig>('settings/jd_import', { folders: [] });
 
   useEffect(() => { setAdminSettingsRef({ ...adminSettings, profile }); }, [adminSettings, profile]);
 
@@ -114,10 +115,36 @@ export default function App({ storageLabel, storageKind, onChangeStorage }: { st
 
   const unprocessedEmailsCount = inboundEmails.filter((m) => m.status === 'Chưa bóc tách').length;
 
+  // JD: cấp mã theo quy tắc, tránh trùng khi nhập hàng loạt
+  const jobsRef = useRef<JobPosition[]>([]);
+  jobsRef.current = jobsRaw;
   const handleAddJob = (newJob: JobPosition) => {
-    setJobs((prev) => [newJob, ...prev]);
-    setSelectedJob(newJob);
+    const exists = jobsRef.current.some((j) => j.id === newJob.id);
+    const j = exists || !newJob.id ? { ...newJob, id: nextJobId(jobsRef.current, adminSettings.idRule) } : newJob;
+    jobsRef.current = [j, ...jobsRef.current];
+    setJobs((prev) => [j, ...prev]);
+    setSelectedJob(j);
   };
+  // Tạo JD từ kết quả bóc tách (nhập hàng loạt): chỉ dùng thông tin có trong JD gốc
+  const makeJob = (d: Any, base: Any): JobPosition => ({
+    id: nextJobId(jobsRef.current, adminSettings.idRule),
+    title: d.title || String(base.fileName || 'JD').replace(/\.[a-z]+$/i, ''),
+    department: d.department || '',
+    level: d.level || 'Middle',
+    salaryRange: d.salaryRange || 'Thỏa thuận',
+    location: d.location || '',
+    summary: d.summary || '',
+    responsibilities: d.responsibilities || [],
+    requirements: d.requirements || [],
+    niceToHave: d.niceToHave || [],
+    benefits: d.benefits || [],
+    benchmarkCriteria: d.benchmarkCriteria || { technicalSkills: [], minExperienceYears: 0, educationLevel: '', culturalFitTraits: [] },
+    status: 'Open',
+    createdAt: new Date().toISOString().split('T')[0],
+    totalApplicants: 0,
+    sourceKey: base.sourceKey,
+  } as Any);
+  const handleReplaceCandidate = (id: string, c: Candidate) => setCandidates((prev) => prev.map((x) => (x.id === id ? c : x)));
 
   // Ứng viên: luôn cấp mã theo quy tắc trong Admin, tránh trùng
   const candsRef = useRef<Candidate[]>([]);
@@ -313,6 +340,9 @@ export default function App({ storageLabel, storageKind, onChangeStorage }: { st
 
           {activeTab === 'jd-studio' && (
             <JDStudioView
+              importSlot={
+                <DriveImportPanel mode="jd" config={jdImportCfg} onUpdateConfig={setJdImportCfg} jobs={jobs} onAddJob={handleAddJob} makeJob={makeJob} />
+              }
               jobs={jobs}
               onAddJob={handleAddJob}
               onSelectJobForBanner={(job) => setSelectedJob(job)}
@@ -369,6 +399,8 @@ export default function App({ storageLabel, storageKind, onChangeStorage }: { st
             <CandidatesView
               driveImportSlot={
                 <DriveImportPanel
+                  mode="cv"
+                  onReplaceCandidate={handleReplaceCandidate}
                   config={driveCfg}
                   onUpdateConfig={setDriveCfg}
                   jobs={jobs}

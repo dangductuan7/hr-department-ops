@@ -121,7 +121,7 @@ export function browserBackend(): Backend {
 }
 
 // Tất cả bảng dữ liệu của ứng dụng (dùng khi đổi nơi lưu, sao lưu)
-export const TABLES = ['jobs', 'cands', 'chans', 'emails', 'publogs', 'settings_admin', 'settings_mailbox', 'settings_drive', 'settings_profile'];
+export const TABLES = ['jobs', 'cands', 'chans', 'emails', 'publogs', 'settings_admin', 'settings_mailbox', 'settings_drive', 'settings_jd_import', 'settings_profile'];
 
 // Sao lưu mỗi ngày một lần vào <thư mục>/sao-luu/YYYY-MM-DD, giữ 30 bản gần nhất (bản cũ chuyển vào Thùng rác)
 export async function dailyBackup(desktop: Any, root: string) {

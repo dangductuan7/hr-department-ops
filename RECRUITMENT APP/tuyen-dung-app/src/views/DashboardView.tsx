@@ -45,7 +45,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   };
 
   const QUAL = Number((getAdminSettingsRef() as any)?.minBenchmarkQualifiedScore) || 3.8;
-  const highMatchCandidates = candidates.filter((c) => c.benchmarkScore >= QUAL).length;
+  const highMatchCandidates = candidates.filter((c) => !c.unscored && c.benchmarkScore >= QUAL).length;
   const matchRate = candidates.length > 0 ? Math.round((highMatchCandidates / candidates.length) * 100) : 0;
 
   const recentCandidates = [...candidates].slice(0, 5);
@@ -306,7 +306,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     <div className="flex flex-col items-end gap-1.5 shrink-0">
                       <div className={`flex items-center gap-1 text-xs font-bold tabular-nums ${scoreColor}`}>
                         <Star className="w-3.5 h-3.5 fill-current text-[#FF9500]" />
-                        <span>{c.benchmarkScore.toFixed(1)}/5.0</span>
+                        <span>{c.unscored ? "Chưa đánh giá" : `${c.benchmarkScore.toFixed(1)}/5.0`}</span>
                       </div>
 
                       <button
