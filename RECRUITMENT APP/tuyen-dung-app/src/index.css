@@ -329,3 +329,61 @@ main pre, main code { white-space: pre-wrap; overflow-wrap: anywhere; }
 }
 main :where(div, section, form, header, article, label, aside, nav, ul, li) { min-width: 0; }
 main :where(.overflow-x-auto, .overflow-auto) { max-width: 100%; }
+
+/* ===== Hiệu ứng chuyển động: thẻ, khối, nút, cửa sổ con, thông báo ===== */
+@keyframes appFadeUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes appFadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes appScaleIn { from { opacity: 0; transform: translateY(8px) scale(0.97); } to { opacity: 1; transform: none; } }
+@keyframes appSlideRight { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
+@keyframes appToastIn { from { opacity: 0; transform: translateY(14px) scale(0.98); } to { opacity: 1; transform: none; } }
+@keyframes appPulseRing { 0% { box-shadow: 0 0 0 0 rgba(0,122,255,.35); } 100% { box-shadow: 0 0 0 10px rgba(0,122,255,0); } }
+
+:root { --ease-out: cubic-bezier(0.22, 1, 0.36, 1); }
+
+/* Chuyển thẻ: cả trang trượt nhẹ lên. Dùng 'backwards' để hết hiệu ứng không còn transform (tránh lệch cửa sổ con) */
+.anim-page { animation: appFadeUp .38s var(--ease-out) backwards; }
+
+/* Các khối (module) hiện lần lượt */
+.anim-page .glass-panel,
+.anim-page .neumorphic-card { animation: appFadeUp .5s var(--ease-out) backwards; }
+.anim-page :is(.glass-panel, .neumorphic-card):nth-child(2) { animation-delay: .05s; }
+.anim-page :is(.glass-panel, .neumorphic-card):nth-child(3) { animation-delay: .1s; }
+.anim-page :is(.glass-panel, .neumorphic-card):nth-child(4) { animation-delay: .15s; }
+.anim-page :is(.glass-panel, .neumorphic-card):nth-child(5) { animation-delay: .2s; }
+.anim-page :is(.glass-panel, .neumorphic-card):nth-child(6) { animation-delay: .25s; }
+.anim-page :is(.glass-panel, .neumorphic-card):nth-child(n+7) { animation-delay: .3s; }
+.glass-panel, .neumorphic-card { transition: transform .25s var(--ease-out), box-shadow .25s var(--ease-out); }
+.anim-page .neumorphic-card:hover, .anim-page .glass-panel.hover-lift:hover { transform: translateY(-2px); }
+
+/* Dòng bảng hiện dần */
+.anim-page tbody tr { animation: appFadeIn .35s ease-out backwards; }
+.anim-page tbody tr:nth-child(-n+12) { animation-delay: calc(.02s * var(--row, 1)); }
+
+/* Nút: nhô lên khi rê chuột, lún xuống khi bấm */
+button, a.btn-fluent-glass, a.btn-fluent-primary, label.btn-fluent-glass {
+  transition: transform .18s var(--ease-out), box-shadow .18s var(--ease-out), background-color .18s ease, color .18s ease, opacity .18s ease;
+}
+:is(.btn-fluent-primary, .btn-fluent-glass):not(:disabled):hover { transform: translateY(-1px); }
+.btn-fluent-primary:not(:disabled):hover { box-shadow: 0 8px 22px -8px rgba(0,122,255,.55); }
+button:not(:disabled):active, a.btn-fluent-glass:active, a.btn-fluent-primary:active { transform: scale(.96); transition-duration: .08s; }
+button:focus-visible { animation: appPulseRing .6s ease-out; }
+
+/* Thanh bên: mục chọn trượt nhẹ */
+aside nav button, aside button { transition: transform .2s var(--ease-out), background-color .2s ease, color .2s ease; }
+aside button:not(:disabled):hover { transform: translateX(2px); }
+aside button:not(:disabled):active { transform: scale(.97); }
+
+/* Cửa sổ con: nền mờ dần, khung phóng nhẹ lên */
+main .fixed.inset-0, .anim-dialog { animation: appFadeIn .2s ease-out backwards; }
+main .fixed.inset-0 > div, .anim-dialog > div { animation: appScaleIn .28s var(--ease-out) backwards; }
+
+/* Thông báo nổi */
+#app-toast.show { animation: appToastIn .3s var(--ease-out) backwards; }
+
+/* Biểu tượng xoay khi đang xử lý giữ nguyên; số liệu lớn hiện mềm */
+.anim-page .tabular-nums { animation: appFadeIn .5s ease-out backwards; }
+
+/* Tôn trọng cài đặt "giảm chuyển động" của hệ điều hành */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; animation-delay: 0s !important; transition-duration: .001ms !important; }
+}

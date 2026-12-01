@@ -27,6 +27,9 @@ export function toast(msg: string) {
   }
   el.textContent = String(msg);
   el.style.display = 'block';
+  el.classList.remove('show');
+  void el.offsetWidth;
+  el.classList.add('show');
   clearTimeout((toast as Any).t);
   (toast as Any).t = setTimeout(() => (el!.style.display = 'none'), 4200);
 }
@@ -51,6 +54,7 @@ export function askConfirm(message: string, okLabel = 'Xóa'): Promise<boolean> 
   return new Promise((resolve) => {
     const bg = document.createElement('div');
     bg.setAttribute('role', 'dialog');
+    bg.className = 'anim-dialog';
     bg.setAttribute('aria-modal', 'true');
     bg.setAttribute('style', 'position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;padding:16px');
     const box = document.createElement('div');

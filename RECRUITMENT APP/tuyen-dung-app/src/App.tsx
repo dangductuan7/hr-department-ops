@@ -323,6 +323,7 @@ export default function App({ storageLabel, storageKind, onChangeStorage }: { st
 
         {/* Viewport Content */}
         <main className="flex-1 overflow-y-auto">
+          <div key={activeTab} className="anim-page">
           {activeTab === 'dashboard' && (
             <DashboardView
               jobs={jobs}
@@ -460,6 +461,7 @@ export default function App({ storageLabel, storageKind, onChangeStorage }: { st
               onChangeStorage={onChangeStorage}
             />
           )}
+          </div>
         </main>
       </div>
 
